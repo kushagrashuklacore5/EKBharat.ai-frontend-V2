@@ -173,6 +173,9 @@ export interface ModelUsage {
   costInr: number
   /** "simulated" = deterministic demo adapter, "backend" = reported by server */
   source: 'simulated' | 'backend'
+  /** live mode only: the model and provider that actually executed (the routing profile may differ) */
+  executedModel?: string
+  executedProvider?: string
 }
 
 // ── Execution ─────────────────────────────────────────────

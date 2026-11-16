@@ -654,11 +654,19 @@ export function RoutingCard({ step }: { step: ExecutionStep }) {
         <span className="rounded bg-white/70 px-1 text-[9.5px] font-bold text-cyan">{u?.source === 'backend' ? 'GATEWAY' : 'SIMULATED'}</span>
       </p>
       <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        <dt className="text-[#4d6679]">Selected</dt>
+        <dt className="text-[#4d6679]">{u?.executedModel ? 'Profile' : 'Selected'}</dt>
         <dd className="font-semibold">
-          {modelLabel(used)} <span className="font-normal text-[#4d6679]">· {modelById(used)?.provider}</span>
+          {modelLabel(used)} <span className="font-normal text-[#4d6679]">· {u?.executedModel ? 'demo profile' : modelById(used)?.provider}</span>
           {r.usedFallback && <span className="ml-1 rounded bg-[#fbf0dc] px-1 text-[10px] font-bold text-amber">fallback used</span>}
         </dd>
+        {u?.executedModel && (
+          <>
+            <dt className="text-[#4d6679]">Ran on</dt>
+            <dd className="font-semibold">
+              {u.executedModel} <span className="font-normal text-[#4d6679]">· {u.executedProvider ?? 'server gateway'}</span>
+            </dd>
+          </>
+        )}
         {r.usedFallback && (
           <>
             <dt className="text-[#4d6679]">First choice</dt>

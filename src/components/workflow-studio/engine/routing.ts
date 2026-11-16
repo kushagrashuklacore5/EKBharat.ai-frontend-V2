@@ -110,6 +110,9 @@ export interface CompletionResult {
   latencyMs: number
   costInr: number
   source: 'simulated' | 'backend'
+  /** live mode: model/provider that actually ran (demo profiles are not vendor models) */
+  executedModel?: string
+  executedProvider?: string
 }
 
 /** Provider abstraction. The UI and engine never talk to a model vendor directly. */
@@ -189,6 +192,8 @@ export class BackendProvider implements ModelProvider {
       items: Item[]
       usage: { inputTokens: number; outputTokens: number; latencyMs: number; costInr: number }
       source?: 'backend'
+      executedModel?: string
+      executedProvider?: string
     }
 
     if (!body || !Array.isArray(body.items)) {
@@ -202,6 +207,8 @@ export class BackendProvider implements ModelProvider {
       latencyMs: body.usage?.latencyMs ?? 0,
       costInr: body.usage?.costInr ?? 0,
       source: 'backend',
+      executedModel: body.executedModel,
+      executedProvider: body.executedProvider,
     }
   }
 }

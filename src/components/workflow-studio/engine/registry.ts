@@ -383,7 +383,7 @@ const defs: NodeTypeDef[] = [
   {
     type: 'sub.model', kind: 'model', title: 'Chat Model', subtitle: 'Model or router for an agent', group: 'AI sub-nodes', availability: 'simulated', role: 'sub', subSlot: 'model', hasInput: false, outputs: () => [{ id: 'sub', label: 'model' }],
     params: [
-      { key: 'model', label: 'Model', type: 'select', options: [{ value: 'auto', label: 'Auto — use the router' }, ...MODELS.map((m) => ({ value: m.id, label: `${m.label} · ${m.provider}` }))] },
+      { key: 'model', label: 'Model', type: 'select', options: [{ value: 'auto', label: 'Auto — use the router' }, ...MODELS.map((m) => ({ value: m.id, label: `${m.label} · ${m.provider} (demo profile)` }))] },
       { ...strategyField, showIf: { key: 'model', equals: 'auto' } },
     ],
     defaults: { model: 'auto', strategy: 'balanced' },
