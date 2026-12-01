@@ -10,13 +10,13 @@ import {
   Bot,
   Volume2,
   VolumeX,
-  GraduationCap,
   ExternalLink,
   Sparkles,
 } from 'lucide-react'
 import type { AgentSpec } from './agentsData'
 import { DemoBadge } from '../ui/DemoBadge'
 import { Button } from '../ui/Button'
+import { VidyaLive } from './vidya/VidyaLive'
 import {
   VoiceWaveformVisual,
   TutorKnowledgeVisual,
@@ -78,7 +78,7 @@ export function AgentModal({ agent, onClose, initialTab = 'demo' }: Props) {
       {/* Modal Dialog */}
       <div
         className={`relative flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl border border-line-strong bg-ink-850 shadow-[var(--shadow-lg)] text-fg transition-all ${
-          agent.id === 'assessment' && activeTab === 'demo'
+          (agent.id === 'assessment' || agent.id === 'tutor') && activeTab === 'demo'
             ? 'max-w-6xl h-[92vh]'
             : 'max-w-4xl'
         }`}
@@ -151,7 +151,7 @@ export function AgentModal({ agent, onClose, initialTab = 'demo' }: Props) {
           {activeTab === 'demo' ? (
             <div>
               {agent.id === 'vaani' && <VaaniInteractiveDemo />}
-              {agent.id === 'tutor' && <TutorInteractiveDemo />}
+              {agent.id === 'tutor' && <VidyaLive compact />}
               {agent.id === 'cheating-detection' && <CheatingInteractiveDemo />}
               {agent.id === 'assessment' && <AssessmentInteractiveDemo />}
               {agent.id === 'orchestrator' && <OrchestratorInteractiveDemo />}
@@ -381,128 +381,6 @@ function VaaniInteractiveDemo() {
 
 /**
  * 02. AI Tutor Agent Interactive Demo
- */
-function TutorInteractiveDemo() {
-  const PRESETS = [
-    {
-      topic: 'Physics · Archimedes’ Principle',
-      q: 'Why does an iron nail sink in water, while a huge steel ship floats?',
-      steps: [
-        {
-          stage: 'Conceptual Intuition',
-          text: 'It is all about buoyant force and average density, not weight alone! An iron nail has high density with negligible water displacement. A ship is hollow, displacing an immense volume of water.',
-        },
-        {
-          stage: 'Socratic Guiding Question',
-          text: 'If the upward buoyant force equals the weight of the displaced liquid (Archimedes’ Law), what happens to the average density of the ship when air pockets are inside the hull?',
-        },
-        {
-          stage: 'Stepwise Derivation',
-          text: 'Average Density = Total Mass / Total Volume. Because the hull encapsulates a vast air volume, Avg Density (Ship) < Density (Water: 1000 kg/m³). Thus buoyant force exceeds total weight.',
-        },
-        {
-          stage: 'Comprehension Check',
-          text: 'Quick quiz: What happens if water leaks into the hollow compartments of the ship? How does this change the average density and buoyant balance?',
-        },
-      ],
-    },
-    {
-      topic: 'Mathematics · Quadratic Formula',
-      q: 'Can you show me the step-by-step derivation of the quadratic formula from ax² + bx + c = 0?',
-      steps: [
-        {
-          stage: 'Setting Up',
-          text: 'We begin with ax² + bx + c = 0 (where a ≠ 0). Divide the entire equation by a: x² + (b/a)x + (c/a) = 0.',
-        },
-        {
-          stage: 'Completing the Square',
-          text: 'Move the constant term to the right: x² + (b/a)x = -c/a. Add (b/2a)² to both sides to form a perfect square binomial.',
-        },
-        {
-          stage: 'Factorization',
-          text: '(x + b/2a)² = (b² - 4ac) / 4a². Notice how the discriminant (b² - 4ac) naturally appears here!',
-        },
-        {
-          stage: 'Solving for x',
-          text: 'Take the square root of both sides: x + b/2a = ±√(b² - 4ac) / 2a. Subtract b/2a to get x = (-b ± √(b² - 4ac)) / 2a.',
-        },
-      ],
-    },
-  ]
-
-  const [selectedIdx, setSelectedIdx] = useState(0)
-  const current = PRESETS[selectedIdx]
-
-  return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <label className="label text-faint">Select a Curated Educational Query</label>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PRESETS.map((p, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setSelectedIdx(i)}
-              className={`rounded-xl border p-3.5 text-left transition-all ${
-                selectedIdx === i
-                  ? 'border-[#2c64a0] bg-ink-850 shadow-sm'
-                  : 'border-line bg-ink-900/50 hover:bg-ink-900'
-              }`}
-            >
-              <p className="font-mono text-[11px] text-[#2c64a0] font-semibold">{p.topic}</p>
-              <p className="mt-1 text-[13px] font-medium text-fg line-clamp-2">{p.q}</p>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-line bg-ink-900/70 p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div className="flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-lg bg-[#2c64a0] text-white">
-              <GraduationCap size={15} />
-            </span>
-            <span className="text-[13.5px] font-bold text-fg">Socratic Tutor Walkthrough</span>
-          </div>
-          <span className="font-mono text-[11px] text-[#2c64a0] font-semibold">
-            Pedagogy: Conceptual Inquiry
-          </span>
-        </div>
-
-        {/* Question bubble */}
-        <div className="rounded-xl bg-ink-800 p-3.5 border border-line/60">
-          <p className="label text-faint text-[10.5px]">Student Query</p>
-          <p className="mt-1 text-[14px] font-medium text-fg">{current.q}</p>
-        </div>
-
-        {/* Steps */}
-        <div className="space-y-3 pt-2">
-          {current.steps.map((st, i) => (
-            <div key={i} className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#2c64a0]/15 font-mono text-[11px] font-bold text-[#2c64a0]">
-                {i + 1}
-              </span>
-              <div className="space-y-1">
-                <p className="font-mono text-[11px] font-bold text-[#2c64a0] uppercase tracking-wide">
-                  {st.stage}
-                </p>
-                <p className="text-[13.5px] leading-relaxed text-fg-soft">{st.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 pt-3 border-t border-line flex items-center justify-between text-[12px] text-muted">
-          <span>Aligned with NCERT Class 9-12 curriculum specifications.</span>
-          <span className="font-mono text-[#2c64a0] font-semibold">Zero Rote-Cheating</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/**
- * 03. Cheating Detection Agent Interactive Demo
  */
 function CheatingInteractiveDemo() {
   const [scenario, setScenario] = useState<'clean' | 'person' | 'browser'>('clean')

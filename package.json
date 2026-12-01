@@ -7,6 +7,7 @@
     "dev": "vite",
     "server": "node server/server.js",
     "build": "tsc -b && vite build",
+    "build:tutor": "node tools/vidya-tutor/build.mjs",
     "typecheck": "tsc -b",
     "preview": "vite preview"
   },

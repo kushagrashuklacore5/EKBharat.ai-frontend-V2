@@ -8,7 +8,10 @@
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
-// Model pricing in INR per million tokens (mirrors routing.ts with configurable rates)
+// Demo routing PROFILES (left column) are UI simulation profiles, not real vendor models. In live
+// mode every profile is executed on the Groq-hosted open model in `groqModel`, and the response
+// reports that executed model and provider so the UI never claims a vendor that did not run.
+// INR rates are illustrative demo values, not provider billing.
 const MODEL_PRICING = {
   'gemini-flash': { inrPerMInput: 25, inrPerMOutput: 100, groqModel: 'openai/gpt-oss-20b' },
   'gemini-pro': { inrPerMInput: 110, inrPerMOutput: 880, groqModel: 'openai/gpt-oss-120b' },
@@ -161,7 +164,8 @@ async function executeModelCompletion({ model, task, prompt, input, node }) {
   const usage = body.usage || {};
   const inTokens = usage.prompt_tokens || Math.ceil((userPrompt.length + JSON.stringify(inputItems).length) / 4);
   const outTokens = usage.completion_tokens || Math.ceil((content || '').length / 4);
-  const costInr = calculateCostInr(model || groqModel, inTokens, outTokens);
+  // cost is computed for the model that actually ran, not for the requested demo profile
+  const costInr = calculateCostInr(groqModel, inTokens, outTokens);
 
   const items = parseOutputItems(content, inputItems);
 
@@ -176,6 +180,9 @@ async function executeModelCompletion({ model, task, prompt, input, node }) {
       costInr,
     },
     model: groqModel,
+    executedModel: groqModel,
+    executedProvider: 'Groq',
+    profile: model,
     source: 'backend',
   };
 }

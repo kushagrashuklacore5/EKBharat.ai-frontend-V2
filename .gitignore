@@ -20,3 +20,4 @@ server/node_modules
 !.env.example
 !**/.env.example
 !server/.env.example
+server/.data

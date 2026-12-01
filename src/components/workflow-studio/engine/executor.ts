@@ -222,7 +222,7 @@ export async function runWorkflow(opts: RunOptions): Promise<Execution> {
               used = r.fallback
               res = await provider.complete({ model: r.fallback, task, prompt, input: input.items, nodeName: node.name, simulate, signal: opts.signal, forceFail: settings.simulateFailure === 'always' })
             }
-            const usage = { nodeId: node.id, nodeName: node.name, model: used, inputTokens: res.inputTokens, outputTokens: res.outputTokens, latencyMs: res.latencyMs, costInr: res.costInr, source: res.source }
+            const usage = { nodeId: node.id, nodeName: node.name, model: used, inputTokens: res.inputTokens, outputTokens: res.outputTokens, latencyMs: res.latencyMs, costInr: res.costInr, source: res.source, executedModel: res.executedModel, executedProvider: res.executedProvider }
             exec = { ...exec, usage: [...exec.usage.filter((u) => u.nodeId !== node.id), usage] }
             setStep(node.id, { routing: { ...r, usedFallback: used !== r.selected }, usage })
             return res.items
@@ -309,8 +309,9 @@ export function summarize(exec: Execution) {
   const cost = exec.usage.reduce((a, u) => a + u.costInr, 0)
   const byModel = new Map<string, { tokens: number; cost: number; calls: number }>()
   exec.usage.forEach((u) => {
-    const m = byModel.get(u.model) ?? { tokens: 0, cost: 0, calls: 0 }
-    byModel.set(u.model, { tokens: m.tokens + u.inputTokens + u.outputTokens, cost: m.cost + u.costInr, calls: m.calls + 1 })
+    const key = u.executedModel ?? u.model
+    const m = byModel.get(key) ?? { tokens: 0, cost: 0, calls: 0 }
+    byModel.set(key, { tokens: m.tokens + u.inputTokens + u.outputTokens, cost: m.cost + u.costInr, calls: m.calls + 1 })
   })
   return { tokens, cost, durationMs: (exec.finishedAt ?? Date.now()) - exec.startedAt, byModel: [...byModel.entries()].map(([model, v]) => ({ model, ...v })) }
 }
