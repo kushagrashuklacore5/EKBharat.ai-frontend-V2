@@ -25,7 +25,7 @@ export default function Login() {
     setError("");
     try {
       const u = await loginUser(as?.email ?? email, as?.password ?? password);
-      navigate(u.role === "admin" ? "/admin/student-import" : "/student/details");
+      navigate(u.role === "admin" ? "/admin/dashboard" : "/student/details");
     } catch (err) {
       setError(err.message);
     } finally {

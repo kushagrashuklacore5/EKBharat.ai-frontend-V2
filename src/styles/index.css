@@ -476,6 +476,9 @@ strong, b { font-weight: 700; }
   mask-composite: exclude;
 }
 
+/* embedded app workspaces fill the screen: no site footer below them */
+body:has([data-fullscreen-app]) footer { display: none; }
+
 .soft-photo { filter: saturate(0.55) contrast(0.95) brightness(1.06); }
 
 /* neural-network signals in the AI industries illustration */

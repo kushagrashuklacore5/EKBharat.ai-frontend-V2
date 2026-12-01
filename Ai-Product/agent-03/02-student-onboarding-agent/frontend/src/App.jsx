@@ -24,14 +24,14 @@ function Protected({ role, children }) {
 function Home() {
   const { user } = useAuth();
   if (!user) return <LandingPage />;
-  return <Navigate to={user.role === "admin" ? "/admin/student-import" : "/student/details"} replace />;
+  return <Navigate to={user.role === "admin" ? "/admin/dashboard" : "/student/details"} replace />;
 }
 
 // Unknown routes keep their original behaviour: sign-in, or the user's workspace.
 function RedirectHome() {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={user.role === "admin" ? "/admin/student-import" : "/student/details"} replace />;
+  return <Navigate to={user.role === "admin" ? "/admin/dashboard" : "/student/details"} replace />;
 }
 
 function EmbedBridge() {
@@ -42,13 +42,10 @@ function EmbedBridge() {
     if (typeof window === "undefined" || window.self === window.top) return;
 
     const sendHeight = () => {
-      const ccMain = document.getElementById("cc-main");
+      // Workspace sections scroll inside themselves (the host fills the screen with them and
+      // goes by `path`); only the public and student pages need the content height.
       const lpEl = document.querySelector(".lp");
-      const h = ccMain
-        ? Math.max(Math.ceil(ccMain.scrollHeight + 48), 880)
-        : lpEl
-          ? Math.ceil(lpEl.scrollHeight)
-          : Math.ceil(document.body.scrollHeight);
+      const h = Math.ceil((lpEl || document.body).scrollHeight);
       if (h > 300) {
         window.parent.postMessage({ type: "SOA_FRAME_HEIGHT", height: h, path: pathname }, "*");
       }

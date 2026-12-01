@@ -8,7 +8,7 @@ import { useReveal } from "./hooks";
 import "./landing.css";
 
 /** The existing agent workspace (admin-only; the app sends signed-out visitors to /login, which is this page’s sign-in). */
-const WORKSPACE = "/admin/student-import";
+const WORKSPACE = "/admin/dashboard";
 
 const TITLE = "Student Onboarding Agent — Student onboarding, reimagined by AI";
 const DESCRIPTION =

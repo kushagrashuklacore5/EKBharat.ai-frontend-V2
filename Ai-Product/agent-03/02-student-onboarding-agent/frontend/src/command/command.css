@@ -56,9 +56,10 @@
   font-feature-settings: "cv11", "ss01";
   color: var(--cc-text);
   background: var(--cc-bg);
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
+  overflow: hidden;
 }
 .cc ::selection { background: rgba(101, 88, 232, 0.18); }
 .cc :focus-visible { outline: 2px solid var(--cc-indigo); outline-offset: 2px; }
@@ -186,7 +187,8 @@ select.cc-input { appearance: none; padding-right: 34px; background-image: url("
 .cc-rail .pill { position: absolute; inset: 0; z-index: -1; background: #6558e8; box-shadow: 0 8px 18px -10px rgba(101, 88, 232, 0.9); }
 .cc-rail .pill::before { content: ""; position: absolute; left: -12px; top: 10px; bottom: 10px; width: 3px; background: #a59cff; box-shadow: 0 0 10px #6558e8; }
 .cc-rail .user { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); }
-.cc-main { position: relative; z-index: 1; padding: 26px 32px 64px 280px; }
+/* Each section is its own scroll area, so the sidebar stays put and every section opens at its top. */
+.cc-main { position: relative; z-index: 1; height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding: 26px 32px 64px 280px; }
 @media (min-width: 768px) and (max-width: 1279px) {
   .cc-rail { width: 72px; padding: 14px 10px; align-items: center; }
   .cc-rail .brand { padding: 0 0 14px; justify-content: center; width: 100%; }

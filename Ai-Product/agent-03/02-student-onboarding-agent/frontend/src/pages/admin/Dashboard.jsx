@@ -106,11 +106,18 @@ export default function Dashboard() {
   return (
     <AdminLayout>
       <div className="mx-auto max-w-[1320px] space-y-6">
+        <header>
+          <p className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--cc-muted)]">
+            <span>Workspace</span><span aria-hidden="true">/</span><span className="text-[var(--cc-text)]">Overview</span>
+          </p>
+          <h1 className="cc-display mt-2 text-[2.4rem] leading-[1.05] text-[var(--cc-navy)] sm:text-[2.75rem]">Overview</h1>
+          <p className="mt-1.5 text-[14px] text-[var(--cc-soft)]">Your school’s admissions at a glance: students, classrooms and recent imports.</p>
+        </header>
+
         {/* ── hero ── */}
         <section className="cc-stage relative grid items-center gap-6 overflow-hidden p-6 sm:p-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,.8fr)]">
           <div className="relative z-[1]">
-            <p className="cc-label !text-[#6558E8]">AI admissions · overview</p>
-            <h1 className="cc-display mt-3 text-[2.5rem] leading-[1.04] text-[#26334a] sm:text-[3.2rem]">{greet}, {user?.name?.split(" ")[0] || "there"}.</h1>
+            <h2 className="cc-display text-[2rem] leading-[1.08] text-[#26334a] sm:text-[2.4rem]">{greet}, {user?.name?.split(" ")[0] || "there"}.</h2>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--cc-soft)]">
               {!health ? "Connecting to the onboarding agent…" : ai?.configured
                 ? <>Your onboarding agent is online. <span className="cc-mono text-[#6558E8]">Enterprise AI Mapping</span> is active; every import still waits for your approval.</>
