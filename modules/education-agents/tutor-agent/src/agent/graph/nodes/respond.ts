@@ -14,7 +14,7 @@ import { buildComposePrompt, COMPOSE_TASK, SLOT_QUESTIONS } from '../../prompts.
 import { addMessage, getConversation, saveProfile, saveState, type Card } from '../../store.ts'
 import { status } from '../../status.ts'
 import { ctxOf, tx } from '../context.ts'
-import { choicesFor, fallbackText, oneQuestion, planClaimsOk, SUBJECT_ASK, UPLOAD_ACK, UPLOAD_ASK } from '../rules.ts'
+import { choicesFor, fallbackText, honestDraft, oneQuestion, planClaimsOk, SUBJECT_ASK, UPLOAD_ACK, UPLOAD_ASK } from '../rules.ts'
 import type { CompanionStateT, CompanionUpdate, TurnInput } from '../state.ts'
 import { modelJson } from './understand.ts'
 
@@ -26,12 +26,16 @@ export async function respond(s: CompanionStateT, config: LangGraphRunnableConfi
   const nodeReply = c.reply // a reply decided by a node (book answer, document summary, rejection)
   let cards: Card[] = [...s.cards]
 
+  // what the model drafted is used only if it claims nothing that did not happen, in the student's language
+  const promised = c.draft
+  c.draft = honestDraft(c.draft, c.lang, c.text)
+
   // the next question (rules): required facts first, never during a document summary or after a rejection
   let question: Slot | null = null
   let repeatSubject = false
   let intakeCard: Card | null = null
   let needUpload = !!f.needUpload
-  if (!docTurn && !f.rejected && (conv.phase === 'onboarding' || (!f.proposed && !f.applied && missingRequired(c.profile).length))) {
+  if (!docTurn && !f.rejected && !f.courseFailed && (conv.phase === 'onboarding' || (!f.proposed && !f.applied && missingRequired(c.profile).length))) {
     question = nextSlot(c.profile, conv.asked)
     // never the same question twice in a row after a real answer: an optional question is dropped, and an unresolved course
     // becomes "which subject or skill?", whose free-text answer always resolves (no clarification loop)
@@ -66,6 +70,11 @@ export async function respond(s: CompanionStateT, config: LangGraphRunnableConfi
   let reply = nodeReply
   // started from the intake: a short factual hand-over, Vidya takes it from here (no second model call)
   if (!reply && f.applied && f.autoStart && !f.failedStep && conv.proposal) reply = tpl(TEMPLATES.started[c.lang], { course: conv.proposal.courseTitle, first: conv.activeBook?.title && conv.activeBook.title !== conv.proposal.courseTitle ? conv.activeBook.title : conv.proposal.roadmap.milestones[0]?.conceptNames[0] ?? conv.proposal.courseTitle })
+  // the course could not be created: say so as it is, and what to do next (never a composed reply that hides it)
+  if (!reply && f.courseFailed) {
+    reply = tpl(TEMPLATES[c.results.__courseError === 'course_limit' ? 'courseLimit' : 'courseFailed'][c.lang], { subject: conv.pendingSubject ?? conv.topic?.name ?? '' })
+    if (c.results.__courseError !== 'course_limit') cards.push({ type: 'choices', choices: ['Try again'] })
+  }
   if (!reply && intakeCard) {
     const created = c.results['course.create'] as { title?: string } | undefined
     const said = (c.draft ?? '').split(/(?<=[.!?।])\s+/).filter((x) => !x.trim().endsWith('?')).join(' ').trim()
@@ -91,6 +100,8 @@ export async function respond(s: CompanionStateT, config: LangGraphRunnableConfi
     if (reply && f.proposed && conv.proposal && !planClaimsOk(reply, conv.proposal.roadmap)) reply = null
   }
   if (!reply && f.failedStep) reply = fallbackText(c.lang, { failedStep: f.failedStep })
+  // the draft only promised work: ask for the topic, which starts by rule
+  if (!reply && promised && !c.draft && !question && !f.proposed && !f.applied) reply = TEMPLATES.sayTopic[c.lang]
   if (!reply && !f.proposed && !f.applied) {
     // one question per reply while gathering the goal; the model's draft keeps only its first question
     reply = c.draft ? (question ? oneQuestion(c.draft) : c.draft) : fallbackText(c.lang, { question })

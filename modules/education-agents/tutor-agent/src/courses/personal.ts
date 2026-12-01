@@ -141,7 +141,7 @@ export async function createPersonalCourse(d: ModuleDeps, p: Principal, o: { sub
       const names = (await t.query<{ name: string }>('select name from education_tutor.concepts where course_id = $1 order by created_at', [existing.id])).rows.map((x) => x.name)
       return { courseId: existing.id, title: existing.title, topics: names }
     }
-    const id = (await t.query<{ id: string }>('select education_tutor.create_personal_course($1, $2::jsonb, $3) as id', [v.title, JSON.stringify(v.topics), language])).rows[0]!.id
+    const id = (await t.query<{ id: string }>('select education_tutor.create_personal_course($1, $2::jsonb, $3) as id', [v.title, JSON.stringify(v.topics), language]).catch((e: { code?: string }) => { throw e.code === '54000' ? new AppError('course_limit', 'This account has reached its limit of personal courses', { status: 409 }) : e })).rows[0]!.id
     await d.audit(t, p, { action: 'course.personal_created', targetType: 'course', targetId: id, metadata: { topics: v.topics.length, operationId: r.operationId } })
     return { courseId: id, title: v.title, topics: v.topics.map((x) => x.name) }
   })

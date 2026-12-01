@@ -30,9 +30,9 @@ function scriptFor(bookId: string, sectionId: string, language: Lang, blocks: Bl
 }
 const boardText = (b: Block) => [b.term, b.text, ...(b.items ?? []), b.figure?.caption].filter(Boolean).join(' ')
 
-export function LiveClassroom({ bookId, courseId, sectionId, startPage, startBlock, pages, fail, onClose }: { bookId: string; courseId: string; sectionId: string; startPage?: number; startBlock?: string | null; pages: Page[]; fail: (e: unknown) => void; onClose: (reached: { pageNo: number; blockId: string } | null) => void }) {
+export function LiveClassroom({ startLanguage, bookId, courseId, sectionId, startPage, startBlock, pages, fail, onClose }: { startLanguage: Lang; bookId: string; courseId: string; sectionId: string; startPage?: number; startBlock?: string | null; pages: Page[]; fail: (e: unknown) => void; onClose: (reached: { pageNo: number; blockId: string } | null) => void }) {
   const blocks = useMemo(() => pages.filter((p) => p.sectionId === sectionId).flatMap((p) => p.blocks).filter((b) => b.type !== 'activity'), [pages, sectionId])
-  const [language, setLanguage] = useState<Lang>('hinglish')
+  const [language, setLanguage] = useState<Lang>(startLanguage)
   const [script, setScript] = useState<Script | null>(null)
   const [stage, setStage] = useState<Stage>('loading')
   const [status, setStatus] = useState<Status>('idle')

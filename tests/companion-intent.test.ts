@@ -235,3 +235,54 @@ test('intake: own material asks for the upload instead of planning; a stale inta
   assert.equal(await plans(b.id), 0)
   void r3
 })
+
+test('live case: a course that could not be created is said plainly, and "ok good" / "start" creates it and teaching begins', async () => {
+  const s = await newStudent()
+  const tenant = (await w.owner.query(`select tenant_id from platform.memberships where user_id = $1`, [s.id])).rows[0].tenant_id as string
+  const full = (n: number) => w.owner.query(`insert into education_tutor.courses (id, tenant_id, code, title, created_by, owner_user_id, languages) select gen_random_uuid(), $1, 'ZZ-' || $2::uuid::text || g, 'Filler ' || g, $2::uuid, $2::uuid, '{en}' from generate_series(1, $3::int) g`, [tenant, s.id, n])
+  await full(200)
+  decideQueue.push({ intent: 'learn_topic', reply: 'Great choice! I am creating your course now. Just type "start".' })
+  const a = await say(s, 'I want to learn python')
+  assert.match(a.reply, /limit of personal courses/)
+  assert.doesNotMatch(a.reply, /creating/)
+  await w.owner.query(`delete from education_tutor.courses where owner_user_id = $1`, [s.id])
+  const b = await say(s, 'ok good')
+  assert.deepEqual(await courses(s.id), ['Python Programming'])
+  assert.ok(b.intake, 'the personalise card follows at once')
+  const c = await say(s, 'start')
+  assert.equal(c.phase, 'active')
+})
+
+test('a reply never promises a course nobody is making', async () => {
+  const s = await newStudent()
+  await say(s, 'I want to learn python')
+  await say(s, 'start')
+  decideQueue.push({ intent: 'other', reply: 'Optics ke liye ek naya course bana raha hoon. Shuru karne ke liye bas "start" likh dein.' })
+  const r = await say(s, 'that sounds nice')
+  assert.doesNotMatch(r.reply, /bana raha/)
+  assert.match(r.reply, /Tell me the topic/)
+})
+
+test('a subject that already has a plan: "I want to learn it" or "start" opens its book and teaches, and nothing asks for a timetable', async () => {
+  const s = await newStudent()
+  await say(s, 'I want to learn python')
+  const a = await say(s, 'start')
+  assert.equal(a.phase, 'active')
+  const fresh = { ...s, conversationId: (await w.h.call('POST', `${A}/conversations`, s.token)).json.conversationId as string }
+  for (const m of ['I want to learn python', 'start']) {
+    const r = await say(fresh, m)
+    assert.match(r.cards.find((c) => c.type === 'links' && c.auto)?.links?.[0]?.href ?? '', /\/studio\/.+teach=1/, m)
+    assert.doesNotMatch(r.reply, /how much time/i)
+  }
+  decideQueue.push({ intent: 'question', reply: 'A loop repeats steps.' })
+  const q = await say(fresh, 'What is a loop?')
+  assert.equal(q.reply, 'A loop repeats steps.')
+})
+
+test('a new topic that only shares a word with the current course is its own subject', async () => {
+  const { coversTopic } = await import('../modules/education-agents/tutor-agent/src/agent/profile.ts')
+  const ohm = ['Ohms Law Self-Study Course', 'Electrical Units and SI Prefixes', 'Power Dissipation in Resistors']
+  assert.equal(coversTopic('Electromagnetic induction', ohm), false)
+  assert.equal(coversTopic('Ohms law', ohm), true)
+  assert.equal(coversTopic('power dissipation', ohm), true)
+})

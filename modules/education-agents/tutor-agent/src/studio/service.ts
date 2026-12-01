@@ -193,7 +193,6 @@ export function studioService(d: ModuleDeps) {
       const profile = await tx(p, (t) => loadProfile(d, p, t)).catch(() => null)
       const covered = b.outline.filter((x) => x.status === 'ready').map((x) => x.title)
       const messages = buildSectionPrompt({ language: b.language, bookTitle: b.title, sectionTitle: s.title, mode: b.mode, sources, level: [profile?.grade ? `Class ${profile.grade}` : profile?.level, profile?.curriculum, profile?.depth ? `${profile.depth} depth` : null].filter(Boolean).join(', ') || undefined, style: profile?.learningStyle, objective: profile?.objective, covered, allowFigure: true })
-      const reader = new LineReader()
       const blocks: Block[] = []
       let figures = 0
       const dropped = { figures: 0, checks: 0, reasons: [] as string[] }
@@ -231,17 +230,21 @@ export function studioService(d: ModuleDeps) {
         blocks.push(blk)
         return blk
       }
-      for await (const ev of d.ai(p).stream(SECTION_TASK, { messages }, { promptVersion: STUDIO_PROMPT_VERSION })) {
-        if (signal.aborted) break
-        if (ev.t === 'text') for (const raw of reader.push(ev.delta)) {
-          const before = blocks.length
-          const blk = await accept(raw)
-          if (blk) for (const x of blocks.slice(before)) yield { type: 'block', sectionId, block: publicBlock(x) }
+      // a reply with no usable blocks is asked for once more (the next attempt may be served by another model)
+      for (let attempt = 1; attempt <= 2 && !signal.aborted && blocks.filter((x) => x.type !== 'heading').length < 2; attempt++) {
+        const reader = new LineReader()
+        for await (const ev of d.ai(p).stream(SECTION_TASK, { messages }, { promptVersion: STUDIO_PROMPT_VERSION })) {
+          if (signal.aborted) break
+          if (ev.t === 'text') for (const raw of reader.push(ev.delta)) {
+            const before = blocks.length
+            const blk = await accept(raw)
+            if (blk) for (const x of blocks.slice(before)) yield { type: 'block', sectionId, block: publicBlock(x) }
+          }
         }
-      }
-      for (const raw of reader.end()) {
-        const before = blocks.length
-        if (await accept(raw)) for (const x of blocks.slice(before)) yield { type: 'block', sectionId, block: publicBlock(x) }
+        for (const raw of reader.end()) {
+          const before = blocks.length
+          if (await accept(raw)) for (const x of blocks.slice(before)) yield { type: 'block', sectionId, block: publicBlock(x) }
+        }
       }
       if (signal.aborted) { await release(); return }
       if (blocks.filter((x) => x.type !== 'heading').length < 2) throw new AppError('section_empty', 'The tutor could not write this section. Please try again.', { status: 502 })

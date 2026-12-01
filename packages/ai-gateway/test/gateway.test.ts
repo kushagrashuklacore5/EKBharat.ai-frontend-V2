@@ -361,4 +361,34 @@ describe('provider-advised rate limits', () => {
     await g.admin.setRoute(admin, { tenantId: A, target: 'task:hello.chat', candidates: [{ deploymentId: d.id }] })
     assert.equal((await g.run('hello.chat', { messages: [{ role: 'user', content: 'x' }] }, { tenantId: A })).text, 'ok paced')
   })
+
+  test('several models: switches at once instead of waiting; when all are paced, waits for the first to open', async () => {
+    const calls: string[] = []
+    const until: Record<string, number> = {}
+    const multi = createFakeAdapter('fake-multi', {
+      respond: (_req, model) => {
+        calls.push(model)
+        if ((until[model] ?? 0) > Date.now()) throw new GatewayError('rate_limited', 'paced', { retryAfterMs: until[model]! - Date.now() })
+        return { text: `ok ${model}`, toolCalls: [], finish: 'stop', usage: { inputTokens: 1, outputTokens: 1, cachedInputTokens: null, reasoningTokens: null } }
+      },
+    })
+    const g = createGateway({ system: t.system, keyManager: KM, environment: 'test', adapters: { ...ADAPTERS, 'fake-multi': multi }, tasks: (() => { const r = new TaskRegistry(); TASKS.forEach((x) => r.register(x)); return r })() })
+    const a = await deploy('fake-multi', 'm-one', CHAT, VERIFIED, {}, g)
+    const b = await deploy('fake-multi', 'm-two', CHAT, VERIFIED, {}, g)
+    await g.admin.setRoute(admin, { tenantId: A, target: 'task:hello.chat', candidates: [{ deploymentId: a.id }, { deploymentId: b.id }] })
+    const ask = (signal?: AbortSignal) => g.run('hello.chat', { messages: [{ role: 'user', content: 'x' }] }, { tenantId: A, signal })
+    until['m-one'] = Date.now() + 3000
+    const t0 = performance.now()
+    assert.equal((await ask()).text, 'ok m-two')
+    assert.ok(performance.now() - t0 < 1000, 'did not wait out the first model')
+    calls.length = 0
+    assert.equal((await ask()).text, 'ok m-two')
+    assert.deepEqual(calls, ['m-two'], 'a model known to be paced is not called')
+    until['m-two'] = Date.now() + 700
+    const t1 = performance.now()
+    assert.equal((await ask()).text, 'ok m-two')
+    assert.ok(performance.now() - t1 >= 600)
+    until['m-two'] = Date.now() + 2500
+    await assert.rejects(ask(AbortSignal.timeout(200)), (e: GatewayError) => e.kind === 'cancelled')
+  })
 })

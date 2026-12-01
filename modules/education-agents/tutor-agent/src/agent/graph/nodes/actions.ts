@@ -8,6 +8,7 @@
  */
 import type { LangGraphRunnableConfig } from '@langchain/langgraph'
 import { concreteSubject, missingRequired, plannable, readyToPlan, type LearnerProfile } from '../../profile.ts'
+import { TEMPLATES, tpl } from '../../prompts.ts'
 import type { Card, ConvState } from '../../store.ts'
 import { executeTool } from '../../tools.ts'
 import { status } from '../../status.ts'
@@ -50,7 +51,11 @@ export async function act(s: CompanionStateT, config: LangGraphRunnableConfig): 
     }
     const o = await executeTool(c.tools, { d: c.d, p: c.p, conversationId: c.conversationId, now: c.now }, req.tool, args, { origin: 'model' })
     outcomes.push({ tool: o.tool, status: o.status, ms: o.durationMs, error: o.error?.code })
-    if (req.tool === 'course.create' && o.status !== 'ok') courseFailed = true
+    if (req.tool === 'course.create') {
+      courseFailed = o.status !== 'ok'
+      conv.pendingSubject = courseFailed ? String(req.args.subject ?? '').slice(0, 120) || null : null
+      if (courseFailed) c.results.__courseError = o.error?.code ?? 'failed'
+    }
     if (o.status !== 'ok') { c.results.__failed = [...((c.results.__failed as string[]) ?? []), o.tool]; continue }
     c.results[o.tool] = withoutLinks(o.result)
     const res = o.result as { href?: string; label?: string; sources?: { filename: string; pages: string; href: string }[]; bookId?: string; courseId?: string; title?: string }
@@ -111,7 +116,9 @@ export async function bookDoubt(s: CompanionStateT, config: LangGraphRunnableCon
   }
 }
 
-export function resumeBook(s: CompanionStateT): CompanionUpdate {
+export function resumeBook(s: CompanionStateT, config: LangGraphRunnableConfig): CompanionUpdate {
+  const c = ctxOf(config)
   const b = s.conv!.activeBook!
-  return { cards: [{ type: 'links', links: [{ label: `Continue: ${b.title}`, href: `/studio/${b.id}` }], auto: true }] }
+  c.reply ??= tpl(TEMPLATES.resuming[c.lang], { title: b.title })
+  return { cards: [{ type: 'links', links: [{ label: `Continue: ${b.title}`, href: `/studio/${b.id}${c.results.__teach ? '?teach=1' : ''}` }], auto: true }] }
 }

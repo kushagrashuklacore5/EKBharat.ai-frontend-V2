@@ -324,6 +324,15 @@ export function relatedTo(topic: string, names: string[]): boolean {
   const mine = new Set(stems(topic))
   return names.some((n) => stems(n).some((w) => mine.has(w)))
 }
+/**
+ * Whether a course covers a topic the student asked to LEARN: every meaningful word of the topic occurs in its title or
+ * topics (live: "Electromagnetic induction" opened the Ohm's law course, which only shares "Electr…").
+ */
+export function coversTopic(topic: string, names: string[]): boolean {
+  const stems = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length >= 4 && !NOT_A_TOPIC.has(w) && !TITLE_NOISE.has(w)).map((w) => w.slice(0, 5))
+  const have = new Set(names.flatMap(stems))
+  return stems(topic).every((w) => have.has(w))
+}
 /** "explain …" / "what is …" asks for an explanation, not a study plan */
 export const asksForExplanation = (message: string) => /^(?:please\s+|can you\s+|could you\s+)*(?:explain|describe|tell me about|what is|what are|samjhao|samjha do|batao)\b/i.test(message.trim())
 

@@ -6,16 +6,18 @@
 import type { LangGraphRunnableConfig } from '@langchain/langgraph'
 import { AppError } from '@platform/core'
 import { applyIntake, parseLevelAnswer, settledWithoutIntake, statedLearner } from '../../intake.ts'
-import { applyDoubts, askOrder, courseNamed, UNPLANNED, mergeProfile, missingRequired, parseSlotAnswer, plannable, PLAN_FIELDS, profileSummary, relatedTo, requestedTopic, statedDailyMinutes, topicChange, statedTotalMinutes, subjectSwitch, type LearnerProfile, type Slot } from '../../profile.ts'
+import { applyDoubts, asksForExplanation, askOrder, coversTopic, courseNamed, UNPLANNED, mergeProfile, missingRequired, parseSlotAnswer, plannable, PLAN_FIELDS, profileSummary, relatedTo, requestedTopic, statedDailyMinutes, topicChange, statedTotalMinutes, subjectSwitch, type LearnerProfile, type Slot } from '../../profile.ts'
 import { AGENT_PROMPT_VERSION, buildDecidePrompt, DECIDE_TASK, INTENTS, SLOT_QUESTIONS, type Intent } from '../../prompts.ts'
 import { getConversation, initialState, saveProfile, type ConvState } from '../../store.ts'
 import { status } from '../../status.ts'
 import { ctxOf, tx, type TurnContext } from '../context.ts'
-import { ANOTHER_RE, CONTINUE_RE, GO_AHEAD_RE, documentScope, LANGUAGE_WORDS, MATERIAL_WORDS, type Lang } from '../rules.ts'
+import { ANOTHER_RE, CONTINUE_RE, GO_AHEAD_RE, SETUP_TOOLS, START_RE, documentScope, LANGUAGE_WORDS, MATERIAL_WORDS, type Lang } from '../rules.ts'
 import { RESET, type CompanionStateT, type CompanionUpdate, type Decision } from '../state.ts'
 
-/** a student is waiting: past this the turn continues with rules and templates (live: a CPU fallback took 32-63 s) */
-const TURN_MODEL_MS = 15_000
+/** a student is waiting: past this the turn continues with rules and templates (long enough to wait out provider pacing) */
+const TURN_MODEL_MS = 45_000
+/** courses shown to the model: the active one and the most recent (which course a message is about is decided by rule) */
+const MODEL_COURSES = 8
 /** words that state WHEN (a date, a span, or no fixed date) */
 const DATE_WORDS = /\b(\d{4}-\d{2}-\d{2}|\d{1,2}(st|nd|rd|th)?\s*(of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\s+\d{1,2}|tomorrow|next (week|month|year)|this (week|month)|in (a|one|two|three|\d+) (days?|weeks?|months?)|no (fixed )?(date|deadline|exam)|kal|parso)\b/i
 /** a model call through the gateway; failures return null (the turn continues with rules and templates) */
@@ -29,6 +31,11 @@ export async function modelJson(c: TurnContext, task: string, messages: unknown)
     c.results.__modelError = (e as { code?: string }).code ?? 'unavailable'
     return null
   }
+}
+
+function recentCourses(c: TurnContext): { id: string; title: string }[] {
+  const newest = [...c.courses].sort((a, b) => String((b as { createdAt?: string }).createdAt ?? '').localeCompare(String((a as { createdAt?: string }).createdAt ?? '')))
+  return [...newest.filter((x) => x.id === c.profile.courseId), ...newest.filter((x) => x.id !== c.profile.courseId)].slice(0, MODEL_COURSES).map((x) => ({ id: x.id, title: x.title }))
 }
 
 export async function load(_s: CompanionStateT, config: LangGraphRunnableConfig): Promise<CompanionUpdate> {
@@ -95,41 +102,47 @@ export async function understand(s: CompanionStateT, config: LangGraphRunnableCo
   const lang0: Lang = c.profile.language ?? s.turn?.language ?? 'en'
   // rule-decided turns need no model: a button press, "continue" with an open book, "another subject"
   const button = !!s.turn?.proposalDecision
-  const resumeBook = !button && !!conv.activeBook && CONTINUE_RE.test(msg)
+  // the course for the subject just asked could not be created: "ok" / "start" / "try again" creates it now (live: "start" went to
+  // the model, which promised a course nobody was making)
+  const retrySubject = !button && !c.results.__intake && !s.turn?.context && conv.pendingSubject && (GO_AHEAD_RE.test(msg) || CONTINUE_RE.test(msg) || START_RE.test(msg)) ? conv.pendingSubject : null
+  conv.pendingSubject = null
+  const resumeBook = !button && !retrySubject && !!conv.activeBook && (CONTINUE_RE.test(msg) || (START_RE.test(msg) && conv.phase === 'active' && !c.results.__intake))
   const askSubject = !button && ANOTHER_RE.test(msg)
   // a submitted intake is structured: nothing to interpret, so no model call
   const intakeTurn = !!c.results.__intake
   const duplicateIntake = c.results.__intake === 'duplicate'
   // "ok" / "approved" while a plan waits for approval approves THAT stored plan (a rule; works when the model is down)
-  const consent = !button && conv.phase === 'awaiting_approval' && !!conv.proposal && GO_AHEAD_RE.test(msg)
+  const consent = !button && !retrySubject && conv.phase === 'awaiting_approval' && !!conv.proposal && GO_AHEAD_RE.test(msg)
   const pendingAsk = conv.phase === 'onboarding' || missingRequired(c.profile).length ? askOrder(c.profile, conv.asked) : []
   let decided: Record<string, unknown> | null = null
-  if (!button && !resumeBook && !askSubject && !intakeTurn && !consent) {
+  if (!button && !resumeBook && !askSubject && !intakeTurn && !consent && !retrySubject) {
     status('Thinking…')
     const ctx = {
-      today: c.now.toISOString().slice(0, 10), courses: c.courses, activeCourseId: c.profile.courseId ?? null, topics: c.concepts,
+      today: c.now.toISOString().slice(0, 10), courses: recentCourses(c), activeCourseId: c.profile.courseId ?? null, topics: c.concepts,
       profile: profileSummary(c.profile), phase: conv.phase, missingSlots: missingRequired(c.profile),
       pendingProposal: conv.phase === 'awaiting_approval' && conv.proposal ? { id: conv.proposal.id, course: conv.proposal.courseTitle, feasibility: conv.proposal.roadmap.feasibility, milestones: conv.proposal.roadmap.milestones.length, horizon: conv.proposal.roadmap.horizon } : null,
       activePlan: conv.appliedPlan, nextSession: conv.nextSession?.items.map((i) => i.label) ?? null, currentTopic: conv.topic?.name ?? null,
-      tools: c.tools.catalog(),
+      tools: conv.phase === 'active' ? c.tools.catalog() : c.tools.catalog().filter((x) => SETUP_TOOLS.has(x.tool)),
       journeyStage: conv.phase === 'active' ? 'following the approved plan' : 'setup: understand the goal and material, then the plan (do not say you opened or started anything)',
       inBook: s.turn?.context ? { pageNo: s.turn.context.pageNo, selectedText: s.turn.context.selection ? s.turn.context.selection.slice(0, 300) : null } : null,
     }
     decided = await modelJson(c, DECIDE_TASK, buildDecidePrompt({ today: ctx.today, language: lang0, context: ctx, askOrder: pendingAsk.map((slot) => ({ slot, ask: SLOT_QUESTIONS[slot].en })), history: c.history, message: msg }))
   } else if (resumeBook) status('Opening your book where you stopped…')
-  const intent: Intent = button ? (s.turn!.proposalDecision!.approve ? 'approve_plan' : 'reject_plan') : resumeBook || (duplicateIntake && conv.activeBook) ? 'continue' : c.results.__intake === 'applied' ? 'request_plan' : consent ? 'approve_plan' : INTENTS.includes(decided?.intent as Intent) ? (decided!.intent as Intent) : 'other'
+  const intent: Intent = button ? (s.turn!.proposalDecision!.approve ? 'approve_plan' : 'reject_plan') : resumeBook || (duplicateIntake && conv.activeBook) ? 'continue' : c.results.__intake === 'applied' ? 'request_plan' : consent ? 'approve_plan' : retrySubject ? 'learn_topic' : INTENTS.includes(decided?.intent as Intent) ? (decided!.intent as Intent) : 'other'
   c.draft = typeof decided?.reply === 'string' && decided.reply.trim() ? decided.reply.trim() : null
 
   // which course a message is about is a rule (also when the model is down)
-  let switchTo = button || resumeBook || intakeTurn ? null : subjectSwitch(msg, c.courses, c.profile.courseId)
+  let switchTo = button || resumeBook || intakeTurn || retrySubject ? null : subjectSwitch(msg, c.courses, c.profile.courseId)
   // an explicitly requested topic is the student's intent: it decides the course, and course discovery never overrides it
   // (live: "explain me dissection of human body" was answered with a list of unrelated courses, four times)
   const answering = c.results.__answering as string | null
   const changing = button || resumeBook || intakeTurn || s.turn?.context ? null : topicChange(msg)
-  const answeringSubject = answering === 'subject' || answering === 'courseId' || !!changing
-  const asked = changing ?? (button || resumeBook || askSubject || intakeTurn || s.turn?.context || MATERIAL_WORDS.test(msg) ? null : requestedTopic(msg, answeringSubject))
+  const answeringSubject = answering === 'subject' || answering === 'courseId' || !!changing || !!retrySubject
+  const asked = retrySubject ?? changing ?? (button || resumeBook || askSubject || intakeTurn || s.turn?.context || MATERIAL_WORDS.test(msg) ? null : requestedTopic(msg, answeringSubject))
   // outside a book page, an explicitly requested topic unrelated to the current course (its title and topics) is a new subject, not a question about it
-  const unrelated = !!asked && conv.phase !== 'planning' && !!c.profile.courseId && !relatedTo(asked, [c.courses.find((x) => x.id === c.profile.courseId)?.title ?? '', ...c.concepts.map((x) => x.name)])
+  const courseNames = [c.courses.find((x) => x.id === c.profile.courseId)?.title ?? '', ...c.concepts.map((x) => x.name)]
+  // (asking to LEARN a topic needs a course that covers it; asking to explain something only needs a related one)
+  const unrelated = !!asked && conv.phase !== 'planning' && !!c.profile.courseId && !(asksForExplanation(msg) ? relatedTo(asked, courseNames) : relatedTo(asked, courseNames) && coversTopic(asked, courseNames))
   if (!switchTo && asked && (!c.profile.courseId || answeringSubject || unrelated)) {
     const named = courseNamed(asked, c.courses)
     switchTo = named ? (named.id === c.profile.courseId ? null : { kind: 'existing', courseId: named.id }) : { kind: 'new', subject: asked }
@@ -173,7 +186,8 @@ export async function understand(s: CompanionStateT, config: LangGraphRunnableCo
     for (const k of ['topic', 'material', 'depth', 'examDate', 'confidence', 'objective', 'dailyMinutes', 'totalMinutes'] as const) if (!c.stated.has(k)) delete next[k]
     profile = next
     conv.asked = conv.asked.filter((x) => !['topic', 'material', 'depth', 'examDate', 'confidence', 'objective', 'dailyMinutes'].includes(x))
-    if (conv.phase === 'awaiting_approval') { conv.phase = 'onboarding'; conv.proposal = null }
+    // another course than the approved plan's is a new goal: it is set up like one (never left in the old plan's phase)
+    if (conv.phase === 'awaiting_approval' || (conv.phase === 'active' && conv.appliedPlan?.courseId !== switchTo.courseId)) { conv.phase = 'onboarding'; conv.proposal = null; conv.intake = null }
   }
   if (asked && (switchTo || answeringSubject || unrelated || !c.profile.courseId)) {
     // the requested topic is kept as the learning topic; an explanation request needs no study plan
@@ -185,14 +199,27 @@ export async function understand(s: CompanionStateT, config: LangGraphRunnableCo
     conv.topic = { conceptId: null, name: asked }
   }
   // goal and material already stated (no schedule needed): sensible defaults, no further questions
-  if (conv.phase === 'onboarding' && plannable(profile)) { const settled = settledWithoutIntake(profile); if (settled) profile = settled }
+  // (in an active plan the same defaults stop the timetable question from being asked again, without re-making the plan)
+  const statedChange = JSON.stringify(PLAN_FIELDS.map((k) => profile[k])) !== before
+  if (plannable(profile)) { const settled = settledWithoutIntake(profile); if (settled) profile = settled }
+  // "I want to learn X" / "start" where X already has an approved plan: its book opens and teaching begins now
+  const planCourse = conv.phase === 'active' ? conv.appliedPlan?.courseId : undefined
+  const namesPlanCourse = !!planCourse && profile.courseId === planCourse && switchTo?.kind !== 'new' && !s.turn?.context && !button && !intakeTurn
+  let teachNow = namesPlanCourse && !resumeBook && (START_RE.test(msg) || (!!requestedTopic(msg, false) && !asksForExplanation(msg) && !MATERIAL_WORDS.test(msg)))
+  if (teachNow) {
+    const book = (await tx(c, (t) => t.query<{ id: string; title: string }>('select id, title from education_tutor.studio_books where course_id = $1 and user_id = platform.current_user_id() order by updated_at desc limit 1', [planCourse]))).rows[0]
+    if (book) conv.activeBook = { id: book.id, title: book.title, courseId: planCourse! }
+    else teachNow = false
+  }
+  // asked to start (not just to continue reading): Vidya begins teaching when the book opens
+  if (teachNow || (resumeBook && START_RE.test(msg))) c.results.__teach = true
   c.profile = profile
   c.lang = profile.language ?? lang0
   // tools read the durable profile: persist what this message established BEFORE any tool runs
   if (JSON.stringify(profile) !== JSON.stringify(c.loaded)) await tx(c, (t) => saveProfile(c.d, c.p, t, profile))
   const decision: Decision = {
-    intent, actions, switchTo, resumeBook, askSubject,
-    planChanged: JSON.stringify(PLAN_FIELDS.map((k) => profile[k])) !== before,
+    intent: teachNow ? 'continue' : intent, actions: teachNow ? [] : actions, switchTo, resumeBook: resumeBook || teachNow, askSubject,
+    planChanged: conv.phase === 'active' ? statedChange && !teachNow : JSON.stringify(PLAN_FIELDS.map((k) => profile[k])) !== before,
     inSetup: conv.phase !== 'active' && !(profile.objective && !plannable(profile)),
   }
   return { decision, conv }

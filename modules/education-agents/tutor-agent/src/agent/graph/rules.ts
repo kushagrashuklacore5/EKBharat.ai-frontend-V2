@@ -103,6 +103,23 @@ export const MATERIAL_WORDS = /(upload|notes|pdf|\bphotos?\b|ncert|textbook|text
 /** "ok", "go ahead", "start", "approved": consent to proceed with what is already prepared (never interpreted further) */
 export const GO_AHEAD_RE = /^\s*(?:(?:ok(?:ay)?|okk+|yes|yep|sure|go|ahead|on|proceed|start|learning|teaching|let'?s|begin|do|it|draft|and|the|plan|approved?|haan|ha|theek|hai|chalo|shuru|karo|please|pls|now|fine|great|sounds|good)[\s,.!]*)+$/i
 export const CONTINUE_RE = /^\s*(continue|resume|go on|carry on|next|let'?s continue|continue (the )?(lesson|book|reading)|aage( badho| chalo| padhao)?|chalo|shuru karo|जारी रखें|आगे)\s*[.!]*\s*$/i
+/** "start", "try again": the student asks for what was just discussed to happen now */
+export const START_RE = /^\s*(?:please\s+)?(?:start|begin|shuru|try again|retry|phir se)(?:\s+(?:it|now|learning|teaching|the lesson|lesson|karo|kijiye|please))*\s*[.!]*\s*$/i
+/** work a reply says is under way or will be sent; only true when a tool really did it */
+const PROMISE_RE = /(\b(bana|taiyaar kar|tayyar kar|prepare kar|create kar)\s+(raha|rahi)\s+(hoon|hun|hu)\b|\bbhej\s+(dunga|dungi|doonga|doongi)\b|\b(i am|i'm|i will|i'll)\s+(now\s+)?(creating|setting up|preparing|building|drafting|create|set up|prepare|build|draft|send)\b|\b(i've|i’ve|i have)\s+(now\s+|already\s+)?(prepared|created|drafted|built|opened|set up)\b|(type|say|write|likh\s*(dein|do|iye)?)\W{0,3}start\b|\bstart\W{0,3}\s*likh|बना रहा हूँ|बना रही हूँ|भेज दूँगा|भेज दूँगी)/i
+const HINGLISH_WORDS = /\b(hai|hain|aap|aapke|aapko|main|hoon|kya|nahi|karo|kijiye|liye|raha|rahi|jaise|chaliye)\b/gi
+/**
+ * A short model draft may not promise work no tool did (live: "course bana raha hoon… bas start likh dein", nothing was
+ * created) and is written in the student's language. Long explanations are kept.
+ */
+const ASKED_IN_HINGLISH = /\b(ek|ka|ki|ke|ko|kya|hai|hain|batao|bataiye|samjhao|mein|kaise|kyun|do|aur|chahiye|karo|nahi)\b/gi
+export function honestDraft(draft: string | null, lang: Lang, message = ''): string | null {
+  if (!draft) return null
+  if (draft.length < 500 && PROMISE_RE.test(draft)) return null
+  // (a student who writes Hinglish may be answered in it)
+  if (lang === 'en' && (message.match(ASKED_IN_HINGLISH)?.length ?? 0) < 2 && (draft.match(HINGLISH_WORDS)?.length ?? 0) >= 4) return null
+  return draft
+}
 export const LANGUAGE_WORDS = /(hindi|english|hinglish|हिंदी|हिन्दी|अंग्रेज़ी|angrezi)/i
 
 /** research tools allowed while the goal/material/plan are being settled (nothing is opened or started) */

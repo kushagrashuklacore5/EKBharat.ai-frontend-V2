@@ -54,7 +54,7 @@ export class ToolRegistry {
   list() { return [...this.tools.values()] }
   /** compact catalogue for the model: only model-callable tools */
   catalog() {
-    return this.list().filter((t) => t.modelCallable).map((t) => ({ tool: t.name, agent: t.capability, does: t.description, args: argSummary(t.input), needsApproval: t.approval === 'required' }))
+    return this.list().filter((t) => t.modelCallable).map((t) => ({ tool: t.name, does: t.description, args: argSummary(t.input), ...(t.approval === 'required' ? { needsApproval: true } : {}) }))
   }
 }
 

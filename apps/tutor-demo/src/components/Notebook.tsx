@@ -182,7 +182,7 @@ function BookDesk({ bookId, teach, tutor, open, askTutor, back }: { bookId: stri
               {ends ? <aside className="td-end"><strong>End of this part</strong><p>Practice stays outside the notebook. Open it when you feel ready.</p><button type="button" className="td-ghost" onClick={() => open({ view: 'practice', courseId: data.book.courseId, conceptId: sec?.conceptId ?? undefined })}>Go to practice</button></aside> : null}<span className="td-folio">{pg.pageNo}</span></>
           }} />
         )}
-        {liveAt ? <LiveClassroom bookId={bookId} courseId={data.book.courseId} sectionId={liveAt.sectionId} startPage={liveAt.pageNo} startBlock={liveAt.blockId} pages={pages} fail={fail} onClose={closeVidya} /> : null}
+        {liveAt ? <LiveClassroom startLanguage={tutor.language} bookId={bookId} courseId={data.book.courseId} sectionId={liveAt.sectionId} startPage={liveAt.pageNo} startBlock={liveAt.blockId} pages={pages} fail={fail} onClose={closeVidya} /> : null}
         {selection ? <div className="td-pop" style={{ left: selection.x, top: selection.y }}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => askAbout(selection.text, selection.pageNo, selection.blockId)}><Icon name="spark" />Ask about this</button></div> : null}
       </div>
     </div>

@@ -50,8 +50,8 @@ test('streamed NDJSON: complete lines only, fences and junk ignored', () => {
   const r = new LineReader()
   assert.deepEqual(r.push('```json\n{"type":"heading","te'), [])
   assert.deepEqual(r.push('xt":"A"}\nnoise\n{"type":"text","text":"B"},\n'), [{ type: 'heading', text: 'A' }, { type: 'text', text: 'B' }])
-  assert.deepEqual(r.push('{"type":"summary","text":"C"}'), [])
-  assert.deepEqual(r.end(), [{ type: 'summary', text: 'C' }])
+  assert.deepEqual(r.push('{"type":"summary","text":"C"}'), [{ type: 'summary', text: 'C' }], 'complete as soon as it closes')
+  assert.deepEqual(r.end(), [])
 })
 
 const blk = (id: string, type: Block['type'], n = 400): Block => ({ id, type, text: 'x'.repeat(n), label: 'ai', cites: [] })
@@ -166,4 +166,15 @@ test('MCQ keys from the model are verified, never trusted (live regression: key 
   const text = { kind: 'mcq' as const, prompt: 'If m doubles at constant v, p…', options: ['halves', 'doubles', 'stays the same'], key: { correct: [0] }, explanation: 'p = m v, so p doubles.' }
   assert.equal(verifyMcqKey(text, null), null, 'explanation names a different option')
   assert.equal(verifyMcqKey({ ...text, key: { correct: [1] } }, null), 1)
+})
+
+test('LineReader: pretty-printed, array, wrapped and broken output still gives every usable block', () => {
+  const read = (t: string, n = 7) => { const r = new LineReader(); const out: unknown[] = []; for (let i = 0; i < t.length; i += n) out.push(...r.push(t.slice(i, i + n))); return [...out, ...r.end()] as { text?: string }[] }
+  const a = { type: 'text', text: 'one { brace' }, b = { type: 'list', text: 'two', items: ['x', 'y'] }
+  assert.deepEqual(read(`${JSON.stringify(a)}\n${JSON.stringify(b)}`), [a, b])
+  assert.deepEqual(read('```json\n' + JSON.stringify([a, b], null, 2) + '\n```'), [a, b])
+  assert.deepEqual(read(JSON.stringify({ blocks: [a, b] }, null, 2)), [a, b])
+  assert.deepEqual(read(`${JSON.stringify(a)} ${JSON.stringify(b)}`), [a, b])
+  assert.deepEqual(read(`{"type":"text","text":"broken\n${JSON.stringify(b)}\n`), [b])
+  assert.equal(read('{"type":"formula","text":"V = I \cdot R"}')[0]?.text, 'V = I \cdot R')
 })

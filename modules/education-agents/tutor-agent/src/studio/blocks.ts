@@ -117,27 +117,53 @@ export function publicBlock(b: Block): Block {
   return { ...b, activity: rest }
 }
 
-/** Incremental NDJSON reader for streamed model output: returns complete JSON lines; ignores code fences. */
+/**
+ * Incremental reader for streamed blocks: returns each complete JSON object. Models write them one per line, pretty
+ * printed, in an array, in a {"blocks": [...]} wrapper or inside code fences (live: a fallback model's pretty-printed
+ * lesson was thrown away as "could not write this section"). An object broken mid-way never swallows the next one.
+ */
 export class LineReader {
   private buf = ''
+  private pos = 0
+  private start = -1
+  private depth = 0
+  private inString = false
+  private escaped = false
   push(delta: string): unknown[] {
     this.buf += delta
     const out: unknown[] = []
-    let i: number
-    while ((i = this.buf.indexOf('\n')) >= 0) {
-      const line = this.buf.slice(0, i).trim()
-      this.buf = this.buf.slice(i + 1)
-      const v = parseLine(line)
-      if (v !== undefined) out.push(v)
+    for (; this.pos < this.buf.length; this.pos++) {
+      const ch = this.buf[this.pos]!
+      if (this.inString) {
+        if (this.escaped) this.escaped = false
+        else if (ch === '\\') this.escaped = true
+        else if (ch === '"') this.inString = false
+        else if (ch === '\n') this.reset() // a raw line break inside a string: the object is broken, start again after it
+        continue
+      }
+      if (this.start < 0) { if (ch === '{') { this.start = this.pos; this.depth = 1 } continue }
+      if (ch === '"') this.inString = true
+      else if (ch === '{') this.depth++
+      else if (ch === '}' && --this.depth === 0) {
+        out.push(...parseObject(this.buf.slice(this.start, this.pos + 1)))
+        this.buf = this.buf.slice(this.pos + 1)
+        this.pos = -1
+        this.reset()
+      }
     }
     return out
   }
-  end(): unknown[] { const v = parseLine(this.buf.trim()); this.buf = ''; return v === undefined ? [] : [v] }
+  end(): unknown[] { const v = this.start >= 0 ? parseObject(this.buf.slice(this.start).trim().replace(/,$/, '')) : []; this.buf = ''; this.pos = 0; this.reset(); return v }
+  private reset() { this.start = -1; this.depth = 0; this.inString = false; this.escaped = false }
 }
-function parseLine(line: string): unknown {
-  const l = line.replace(/^```(json)?/, '').replace(/```$/, '').replace(/,$/, '').trim()
-  if (!l.startsWith('{')) return undefined
-  try { return JSON.parse(l) } catch { return undefined }
+function parseObject(text: string): unknown[] {
+  let v: unknown
+  try { v = JSON.parse(text) } catch {
+    // unescaped LaTeX such as \frac is the usual fault
+    try { v = JSON.parse(text.replace(/\\(?!["\\/bfnrtu])/g, '\\\\')) } catch { return [] }
+  }
+  const inner = (v as { blocks?: unknown }).blocks
+  return Array.isArray(inner) ? inner.filter((x) => x && typeof x === 'object') : [v]
 }
 
 /** Page capacity in characters of block text (a book page ≈ 3–4 short blocks). */

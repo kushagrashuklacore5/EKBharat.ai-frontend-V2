@@ -94,6 +94,8 @@ export function createGateway(o: GatewayOptions) {
   const routingCtx: RoutingContext = { store, environment: o.environment, adapterTypes: new Set(Object.keys(o.adapters)) }
   const retries = o.sameDeploymentRetries ?? 1
   const breaker = new Map<string, { fails: number; openUntil: number }>()
+  /** when a rate-limited deployment accepts requests again, as advised by its provider */
+  const pacedUntil = new Map<string, number>()
 
   const adapterFor = (type: string): ProviderAdapter => {
     const a = o.adapters[type]
@@ -204,58 +206,90 @@ export function createGateway(o: GatewayOptions) {
     return (o.retryDelayMs ?? 200) * n
   }
 
+  const pacedFor = (id: string) => Math.max(0, (pacedUntil.get(id) ?? 0) - Date.now())
+  function notePacing(id: string, err: GatewayError) {
+    if (err.kind === 'rate_limited' && err.retryAfterMs !== undefined) pacedUntil.set(id, Date.now() + err.retryAfterMs)
+  }
+  /** Every candidate is paced: the wait until the first one opens (null = too long, or not a pacing problem). */
+  function pacingWait(candidates: EligibleCandidate[], lastErr: unknown): number | null {
+    if (candidates.length < 2 || !(lastErr instanceof GatewayError) || !candidates.some((c) => pacedFor(c.deployment.id) > 0)) return null
+    const ms = Math.min(...candidates.map((c) => pacedFor(c.deployment.id)).filter((x) => x > 0))
+    return ms <= (o.maxRetryWaitMs ?? 20_000) ? ms + 50 : null
+  }
+  const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((ok, no) => {
+    const stop = () => { clearTimeout(t); no(new GatewayError('cancelled', 'cancelled while waiting for capacity')) }
+    const t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok() }, ms)
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop, { once: true })
+  })
+  /** rounds over the whole route when only provider pacing stands in the way */
+  const PACED_ROUNDS = 3
+
   /** Run a generate task with routing, retries, eligible-only fallback, structured-output validation and metering. */
   async function run(taskId: string, input: RunInput, ctx: CallContext): Promise<RunResult> {
     return withSpan(`ai.run ${taskId}`, async () => {
       const { task, candidates } = await prepare(taskId, ctx, 'generate')
       let attempt = 0
       let lastErr: unknown
-      for (const [i, c] of candidates.entries()) {
-        if (breakerOpen(c.deployment.id)) {
-          lastErr = new GatewayError('overloaded', 'deployment temporarily skipped (circuit open)')
-          continue
-        }
-        const conn = await resolveConnection(c.connection)
-        const adapter = adapterFor(c.connection.adapter)
-        for (let r = 0; r <= retries; r++) {
-          attempt++
-          const start = performance.now()
-          try {
-            const req = buildRequest(task, input, c)
-            let result = await adapter.generate(conn, c.deployment.model_id, req, ctx.signal)
-            let json: unknown
-            if (task.outputSchema) {
-              let v = validateOutput(task, result.text)
-              if (!v.ok) {
-                // one repair attempt on the same deployment
-                const repair: GenerateRequest = { ...req, messages: [...req.messages, { role: 'assistant', content: result.text }, { role: 'user', content: `Your reply did not match the required JSON Schema (${v.error}). Reply again with only the corrected JSON object.` }] }
-                result = await adapter.generate(conn, c.deployment.model_id, repair, ctx.signal)
-                v = validateOutput(task, result.text)
-                if (!v.ok) throw new GatewayError('invalid_output', `output did not match schema after repair: ${v.error}`)
+      for (let round = 1; ; round++) {
+        for (const [i, c] of candidates.entries()) {
+          if (breakerOpen(c.deployment.id)) {
+            lastErr = new GatewayError('overloaded', 'deployment temporarily skipped (circuit open)')
+            continue
+          }
+          // known to be paced: use another model now instead of spending a request on it
+          if (candidates.length > 1 && pacedFor(c.deployment.id) > 0) {
+            lastErr = new GatewayError('rate_limited', 'deployment is paced by its provider', { retryAfterMs: pacedFor(c.deployment.id) })
+            continue
+          }
+          const conn = await resolveConnection(c.connection)
+          const adapter = adapterFor(c.connection.adapter)
+          for (let r = 0; r <= retries; r++) {
+            attempt++
+            const start = performance.now()
+            try {
+              const req = buildRequest(task, input, c)
+              let result = await adapter.generate(conn, c.deployment.model_id, req, ctx.signal)
+              let json: unknown
+              if (task.outputSchema) {
+                let v = validateOutput(task, result.text)
+                if (!v.ok) {
+                  // one repair attempt on the same deployment
+                  const repair: GenerateRequest = { ...req, messages: [...req.messages, { role: 'assistant', content: result.text }, { role: 'user', content: `Your reply did not match the required JSON Schema (${v.error}). Reply again with only the corrected JSON object.` }] }
+                  result = await adapter.generate(conn, c.deployment.model_id, repair, ctx.signal)
+                  v = validateOutput(task, result.text)
+                  if (!v.ok) throw new GatewayError('invalid_output', `output did not match schema after repair: ${v.error}`)
+                }
+                json = v.json
               }
-              json = v.json
+              breakerRecord(c.deployment.id, true)
+              const operationId = await meter(task, ctx, c, attempt, i > 0, start, { status: 'ok', usage: result.usage })
+              return {
+                text: result.text, json, toolCalls: result.toolCalls, finish: result.finish, usage: result.usage, operationId,
+                route: { deploymentId: c.deployment.id, connectionId: c.connection.id, adapter: c.connection.adapter, modelId: c.deployment.model_id, attempt, fallback: i > 0 },
+              }
+            } catch (e) {
+              const err = e instanceof GatewayError ? e : new GatewayError('provider_error', (e as Error).message)
+              lastErr = err
+              await meter(task, ctx, c, attempt, i > 0, start, { status: 'error', errorKind: err.kind })
+              // a rate limit is the provider pacing us, not a health failure: it must not trip the circuit breaker
+              if ((err.retryable || err.fallbackEligible) && err.kind !== 'rate_limited') breakerRecord(c.deployment.id, false)
+              notePacing(c.deployment.id, err)
+              const wait = retryWait(err, r + 1)
+              // another eligible model answers sooner than waiting out a rate limit on this one
+              const switchNow = err.kind === 'rate_limited' && err.retryAfterMs !== undefined && candidates.length > 1
+              if (err.retryable && r < retries && wait !== null && !switchNow) {
+                await new Promise((res) => setTimeout(res, wait))
+                continue
+              }
+              if (!err.fallbackEligible) throw err
+              break // try next eligible candidate
             }
-            breakerRecord(c.deployment.id, true)
-            const operationId = await meter(task, ctx, c, attempt, i > 0, start, { status: 'ok', usage: result.usage })
-            return {
-              text: result.text, json, toolCalls: result.toolCalls, finish: result.finish, usage: result.usage, operationId,
-              route: { deploymentId: c.deployment.id, connectionId: c.connection.id, adapter: c.connection.adapter, modelId: c.deployment.model_id, attempt, fallback: i > 0 },
-            }
-          } catch (e) {
-            const err = e instanceof GatewayError ? e : new GatewayError('provider_error', (e as Error).message)
-            lastErr = err
-            await meter(task, ctx, c, attempt, i > 0, start, { status: 'error', errorKind: err.kind })
-            // a rate limit is the provider pacing us, not a health failure: it must not trip the circuit breaker
-            if ((err.retryable || err.fallbackEligible) && err.kind !== 'rate_limited') breakerRecord(c.deployment.id, false)
-            const wait = retryWait(err, r + 1)
-            if (err.retryable && r < retries && wait !== null) {
-              await new Promise((res) => setTimeout(res, wait))
-              continue
-            }
-            if (!err.fallbackEligible) throw err
-            break // try next eligible candidate
           }
         }
+        const wait = round < PACED_ROUNDS ? pacingWait(candidates, lastErr) : null
+        if (wait === null) break
+        await pause(wait, ctx.signal)
       }
       throw lastErr instanceof GatewayError ? lastErr : new GatewayError('provider_error', 'all candidates failed')
     })
@@ -266,53 +300,63 @@ export function createGateway(o: GatewayOptions) {
     const { task, candidates } = await prepare(taskId, ctx, 'stream')
     let attempt = 0
     let lastErr: unknown
-    for (const [i, c] of candidates.entries()) {
-      if (breakerOpen(c.deployment.id)) continue
-      attempt++
-      const conn = await resolveConnection(c.connection)
-      const adapter = adapterFor(c.connection.adapter)
-      const start = performance.now()
-      let sentOutput = false
-      let ttft: number | null = null
-      let usage: Usage | undefined
-      let text = ''
-      try {
-        const route: RouteInfo = { deploymentId: c.deployment.id, connectionId: c.connection.id, adapter: c.connection.adapter, modelId: c.deployment.model_id, attempt, fallback: i > 0 }
-        const events: GatewayStreamEvent[] = []
-        for await (const ev of adapter.stream(conn, c.deployment.model_id, buildRequest(task, input, c), ctx.signal)) {
-          if (ev.t === 'usage') usage = ev.usage
-          if (ev.t === 'text') {
-            text += ev.delta
-            if (ttft === null) ttft = Math.round(performance.now() - start)
+    for (let round = 1; ; round++) {
+      for (const [i, c] of candidates.entries()) {
+        if (breakerOpen(c.deployment.id)) continue
+        if (candidates.length > 1 && pacedFor(c.deployment.id) > 0) {
+          lastErr = new GatewayError('rate_limited', 'deployment is paced by its provider', { retryAfterMs: pacedFor(c.deployment.id) })
+          continue
+        }
+        attempt++
+        const conn = await resolveConnection(c.connection)
+        const adapter = adapterFor(c.connection.adapter)
+        const start = performance.now()
+        let sentOutput = false
+        let ttft: number | null = null
+        let usage: Usage | undefined
+        let text = ''
+        try {
+          const route: RouteInfo = { deploymentId: c.deployment.id, connectionId: c.connection.id, adapter: c.connection.adapter, modelId: c.deployment.model_id, attempt, fallback: i > 0 }
+          const events: GatewayStreamEvent[] = []
+          for await (const ev of adapter.stream(conn, c.deployment.model_id, buildRequest(task, input, c), ctx.signal)) {
+            if (ev.t === 'usage') usage = ev.usage
+            if (ev.t === 'text') {
+              text += ev.delta
+              if (ttft === null) ttft = Math.round(performance.now() - start)
+            }
+            if (!sentOutput && (ev.t === 'text' || ev.t === 'tool_call')) {
+              sentOutput = true
+              yield { t: 'route', route }
+              for (const q of events) yield q
+              events.length = 0
+            }
+            if (sentOutput) yield ev
+            else events.push(ev)
           }
-          if (!sentOutput && (ev.t === 'text' || ev.t === 'tool_call')) {
-            sentOutput = true
+          if (!sentOutput) {
             yield { t: 'route', route }
             for (const q of events) yield q
-            events.length = 0
           }
-          if (sentOutput) yield ev
-          else events.push(ev)
+          if (task.outputSchema) {
+            const v = validateOutput(task, text)
+            if (!v.ok) throw new GatewayError('invalid_output', `streamed output did not match schema: ${v.error}`)
+            yield { t: 'output', json: v.json }
+          }
+          breakerRecord(c.deployment.id, true)
+          await meter(task, ctx, c, attempt, i > 0, start, { status: 'ok', usage, ttftMs: ttft })
+          return
+        } catch (e) {
+          const err = e instanceof GatewayError ? e : new GatewayError('provider_error', (e as Error).message)
+          lastErr = err
+          notePacing(c.deployment.id, err)
+          await meter(task, ctx, c, attempt, i > 0, start, { status: 'error', errorKind: err.kind, usage, ttftMs: ttft })
+          if (err.fallbackEligible && err.kind !== 'rate_limited') breakerRecord(c.deployment.id, false)
+          if (sentOutput || !err.fallbackEligible) throw err
         }
-        if (!sentOutput) {
-          yield { t: 'route', route }
-          for (const q of events) yield q
-        }
-        if (task.outputSchema) {
-          const v = validateOutput(task, text)
-          if (!v.ok) throw new GatewayError('invalid_output', `streamed output did not match schema: ${v.error}`)
-          yield { t: 'output', json: v.json }
-        }
-        breakerRecord(c.deployment.id, true)
-        await meter(task, ctx, c, attempt, i > 0, start, { status: 'ok', usage, ttftMs: ttft })
-        return
-      } catch (e) {
-        const err = e instanceof GatewayError ? e : new GatewayError('provider_error', (e as Error).message)
-        lastErr = err
-        await meter(task, ctx, c, attempt, i > 0, start, { status: 'error', errorKind: err.kind, usage, ttftMs: ttft })
-        if (err.fallbackEligible && err.kind !== 'rate_limited') breakerRecord(c.deployment.id, false)
-        if (sentOutput || !err.fallbackEligible) throw err
       }
+      const wait = round < PACED_ROUNDS ? pacingWait(candidates, lastErr) : null
+      if (wait === null) break
+      await pause(wait, ctx.signal)
     }
     throw lastErr instanceof GatewayError ? lastErr : new GatewayError('no_eligible_route', 'all candidates unavailable')
   }

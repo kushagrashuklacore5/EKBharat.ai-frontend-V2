@@ -45,6 +45,8 @@ export interface ConvState {
   questionSet?: { courseId: string; total: number; done: number; status: 'building' | 'ready'; added: number; fromDocument: number } | null
   /** the one consolidated onboarding intake of the current goal (ids and slots only) */
   intake?: IntakeRecord | null
+  /** a subject whose course could not be created yet: the next "ok" / "start" tries again (subject name only) */
+  pendingSubject?: string | null
 }
 export const initialState = (): ConvState => ({ phase: 'onboarding', asked: [], lastAsked: null, proposal: null, workflow: null, appliedPlan: null, nextSession: null, topic: null, activeBook: null })
 
