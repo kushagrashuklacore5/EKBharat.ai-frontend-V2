@@ -20,12 +20,10 @@ import { VaaniCinematicStage } from './VaaniCinematicStage'
 import { AssessmentCinematicStage } from './AssessmentCinematicStage'
 import { VidyaCinematicStage } from './vidya/VidyaCinematicStage'
 import { OnboardingCinematicStage } from './OnboardingCinematicStage'
+import { CheatingDetectionCinematicStage } from './CheatingDetectionCinematicStage'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { Button } from '../ui/Button'
 import { AgentModal } from './AgentModal'
-import {
-  CheatingDetectionVisual,
-} from './AgentVisuals'
 
 const ICONS = {
   vaani: Mic,
@@ -280,6 +278,8 @@ export function CharacterShowcase3D() {
               <VidyaCinematicStage />
             ) : currentAgent.id === 'orchestrator' ? (
               <OnboardingCinematicStage reducedMotion={reducedMotion} />
+            ) : currentAgent.id === 'cheating-detection' ? (
+              <CheatingDetectionCinematicStage reducedMotion={reducedMotion} />
             ) : (
               <>
                 {/* 3D Canvas */}
@@ -291,9 +291,7 @@ export function CharacterShowcase3D() {
                       aria-label={`${currentAgent.name} 3D interactive model`}
                     />
                   ) : (
-                    <div className="w-full max-w-md p-6">
-                      {currentAgent.id === 'cheating-detection' && <CheatingDetectionVisual />}
-                    </div>
+                    <div className="w-full max-w-md p-6" />
                   )}
                 </div>
 

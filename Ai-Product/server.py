@@ -145,7 +145,32 @@ DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 CARTESIA_API_KEY = os.getenv("CARTESIA_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-ELEVEN_API_KEY = os.getenv("ELEVENLABS_API_KEY") or os.getenv("ELEVEN_API_KEY")
+# ElevenLabs: a rotating POOL of keys so a dead/exhausted key auto-fails over to
+# the next. Provide them as comma-separated ELEVENLABS_API_KEYS=k1,k2,k3 and/or
+# numbered ELEVENLABS_API_KEY_1.. , and/or the single ELEVENLABS_API_KEY.
+def _load_eleven_keys() -> list[str]:
+    keys: list[str] = []
+    if os.getenv("ELEVENLABS_API_KEYS"):
+        keys += [k.strip() for k in os.getenv("ELEVENLABS_API_KEYS", "").split(",") if k.strip()]
+    for i in range(1, 11):
+        k = (os.getenv(f"ELEVENLABS_API_KEY_{i}") or "").strip()
+        if k:
+            keys.append(k)
+    single = (os.getenv("ELEVENLABS_API_KEY") or os.getenv("ELEVEN_API_KEY") or "").strip()
+    if single:
+        keys.append(single)
+    seen: set[str] = set()
+    out: list[str] = []
+    for k in keys:                       # de-dup, preserve order
+        if k not in seen:
+            seen.add(k)
+            out.append(k)
+    return out
+
+ELEVEN_KEYS: list[str] = _load_eleven_keys()
+_eleven_idx = 0                          # index of the currently-active key
+_eleven_dead: set[str] = set()           # keys retired after 401/402/403/429
+ELEVEN_API_KEY = ELEVEN_KEYS[0] if ELEVEN_KEYS else None
 
 # ElevenLabs voice/model (config-overridable). Default: "Rachel" (warm female,
 # available on free accounts) + turbo v2.5 for low latency + multilingual (Hindi).
@@ -303,15 +328,32 @@ async def elevenlabs_tts(text: str, emotion: list[str] | None = None, speed: str
                          voice: str | None = None):
     """ElevenLabs — the most emotional/human TTS. voice_settings carry the per-turn
     emotion from the tone-mapping. Free tier returns MP3."""
+    global _eleven_idx
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice or ELEVEN_VOICE}"
-    r = await http().post(
-        url,
-        headers={"xi-api-key": ELEVEN_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg"},
-        params={"output_format": "mp3_44100_128"},
-        json={"text": text, "model_id": ELEVEN_MODEL, "voice_settings": _eleven_settings(emotion, speed)},
-    )
-    r.raise_for_status()
-    return base64.b64encode(r.content).decode(), "audio/mpeg"
+    body = {"text": text, "model_id": ELEVEN_MODEL, "voice_settings": _eleven_settings(emotion, speed)}
+    n = len(ELEVEN_KEYS)
+    if n == 0 or all(k in _eleven_dead for k in ELEVEN_KEYS):
+        raise RuntimeError("No live ElevenLabs keys")
+    # Stay on the active key; only rotate when a key is dead or out of quota.
+    for _ in range(n):
+        key = ELEVEN_KEYS[_eleven_idx % n]
+        if key in _eleven_dead:
+            _eleven_idx += 1
+            continue
+        r = await http().post(
+            url,
+            headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+            params={"output_format": "mp3_44100_128"},
+            json=body,
+        )
+        if r.status_code in (401, 402, 403, 429):   # invalid / unpaid / forbidden / quota
+            _eleven_dead.add(key)
+            print(f"[eleven] key #{_eleven_idx % n + 1}/{n} retired (HTTP {r.status_code}); rotating to next")
+            _eleven_idx += 1
+            continue
+        r.raise_for_status()
+        return base64.b64encode(r.content).decode(), "audio/mpeg"
+    raise RuntimeError("All ElevenLabs keys exhausted")
 
 
 def _pcm_to_wav(pcm: bytes, rate: int = 24000, channels: int = 1, bits: int = 16) -> bytes:
@@ -367,7 +409,7 @@ async def tts(text: str, voice: str | None = None,
               emotion: list[str] | None = None, speed: str | None = None):
     """Speak `text` with optional per-turn emotion/speed (from tone-mapping).
     Returns (base64_audio, mime_type). Provider per agent.json, with safe fallbacks."""
-    if TTS_PROVIDER == "elevenlabs" and ELEVEN_API_KEY:
+    if TTS_PROVIDER == "elevenlabs" and ELEVEN_KEYS and not all(k in _eleven_dead for k in ELEVEN_KEYS):
         try:
             return await elevenlabs_tts(text, emotion, speed, voice)
         except Exception:  # noqa: BLE001 - fall back rather than go silent
@@ -534,7 +576,8 @@ async def warmup():
 
 @app.get("/health/keys")
 async def health_keys():
-    if TTS_PROVIDER == "elevenlabs" and ELEVEN_API_KEY:
+    eleven_live = [k for k in ELEVEN_KEYS if k not in _eleven_dead]
+    if TTS_PROVIDER == "elevenlabs" and eleven_live:
         active, voice = "elevenlabs", ELEVEN_VOICE
     elif TTS_PROVIDER == "gemini" and GEMINI_API_KEY:
         active, voice = "gemini", GEMINI_VOICE
@@ -545,7 +588,10 @@ async def health_keys():
         "groq": bool(GROQ_API_KEY),
         "cartesia": bool(CARTESIA_API_KEY),
         "gemini": bool(GEMINI_API_KEY),
-        "elevenlabs": bool(ELEVEN_API_KEY),
+        "elevenlabs": bool(eleven_live),
+        "elevenlabs_keys_total": len(ELEVEN_KEYS),
+        "elevenlabs_keys_live": len(eleven_live),
+        "elevenlabs_active_key": (_eleven_idx % len(ELEVEN_KEYS) + 1) if ELEVEN_KEYS else 0,
         "agent": CFG["name"],
         "company": COMPANY,
         "llm_model": LLM_MODEL,

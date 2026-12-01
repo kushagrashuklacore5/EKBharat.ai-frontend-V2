@@ -3,7 +3,8 @@ import { Button } from '../components/ui/Button'
 import { Jaali } from '../components/ui/Jaali'
 import { useReveal } from '../hooks/useReveal'
 
-// The tablet app renders at a fixed design size; we scale it to fit the column.
+// The tablet UI is designed at this fixed canvas; we scale it down with CSS `zoom`
+// (NOT transform:scale — that makes the live <video> composite black on Windows).
 const TABLET_W = 1120
 const TABLET_H = 840
 
@@ -21,10 +22,10 @@ export default function AntiCheatAgentPage() {
     document.title = 'AI Cheating Detection — Ek भारत.AI'
   }, [])
 
-  // Measure the tablet container and scale the full-size iframe down to fit it,
-  // so the whole tablet stays visible and its internal layout never collapses.
+  // Scale the fixed-design tablet to fit its column via CSS `zoom` (keeps the
+  // internal layout intact AND lets the live webcam <video> render).
   const tabletBox = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.5)
+  const [scale, setScale] = useState(0.6)
   useEffect(() => {
     const el = tabletBox.current
     if (!el) return
@@ -102,13 +103,16 @@ export default function AntiCheatAgentPage() {
                 className="relative w-full max-w-[680px] overflow-hidden"
                 style={{ aspectRatio: `${TABLET_W} / ${TABLET_H}` }}
               >
+                {/* Rendered at full design size (1120×840) and shrunk with CSS `zoom`,
+                    so the layout stays correct and the live <video> renders (no black box). */}
                 <iframe
                   src="/anticheat/index.html"
                   title="AI Proctoring — Live Tablet Demo"
-                  allow="camera; microphone; autoplay"
+                  allow="camera; microphone; autoplay; fullscreen"
+                  allowFullScreen
                   loading="lazy"
-                  className="absolute left-0 top-0 origin-top-left border-0 bg-transparent"
-                  style={{ width: `${TABLET_W}px`, height: `${TABLET_H}px`, transform: `scale(${scale})` }}
+                  className="absolute left-0 top-0 border-0 bg-transparent"
+                  style={{ width: `${TABLET_W}px`, height: `${TABLET_H}px`, zoom: scale }}
                 />
               </div>
             </div>
