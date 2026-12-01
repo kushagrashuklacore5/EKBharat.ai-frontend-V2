@@ -2,7 +2,7 @@
  * Builds the real Tutor demo (apps/tutor-demo of the platform repo) into public/vidya-tutor.
  *   node tools/vidya-tutor/build.mjs            (TUTOR_REPO=path if it is not ../ekbharat-platform)
  * The platform repo is only read. These are adapted at build time, and the build stops if the code they
- * expect has changed: API paths go through the site's /vidya-api proxy, assets load from /vidya-tutor/, sign-in is left to the site's gateway, and a
+ * expect has changed: API paths go through the site's /vidya-api proxy, assets load from /vidya-tutor/, sign-in is left to the site's gateway, the app's own logo is left out, and a
  * topic typed on the site (sessionStorage "ebtd.start") is handed to the Tutor as the learner's first message.
  */
 import { copyFileSync } from 'node:fs'
@@ -31,7 +31,11 @@ const EDITS = {
   'src/components/DocumentStudio.tsx': [["'/samples/", "'/vidya-tutor/samples/"]],
   'src/lib/useTutor.ts': [["useState<Language>('en')", `useState<Language>((${READ})?.language ?? 'en')`]],
   'src/App.tsx': [["import { useCallback, useState }", 'import { useCallback, useEffect, useState }'], ['  const exit = useCallback', `  useEffect(() => { if (${READ}) void enter() }, [enter])\n  const exit = useCallback`]],
+  // the page around the app already carries the Ek Bharat.AI logo
+  'src/components/Launch.tsx': [['<span className="td-brand"><i aria-hidden>ए</i>Ek Bharat<b>.AI</b></span>', '']],
+  'src/components/BookStage.tsx': [['<small>Ek Bharat.AI</small>', ''], ['<i aria-hidden>ए</i>', '']],
   'src/components/Workspace.tsx': [
+    ['<span className="td-brand"><i aria-hidden>ए</i>Ek Bharat<b>.AI</b></span>', ''],
     ['useState(false) // phones and tablets', `useState(() => !!${READ}) // phones and tablets`],
     ['  const tutor = useTutor(open, onExpired)\n', `  const tutor = useTutor(open, onExpired)\n  useEffect(() => {\n    const start = ${READ}\n    if (!start?.message || !tutor.view || tutor.busy) return\n    sessionStorage.removeItem('ebtd.start')\n    void tutor.send(start.message)\n  }, [tutor])\n`],
   ],

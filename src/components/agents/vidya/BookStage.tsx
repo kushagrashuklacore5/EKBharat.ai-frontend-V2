@@ -208,7 +208,7 @@ export function BookStage({ cur, total, title, subtitle, onTurn, render }: { cur
       {canNext ? <button type="button" className="vbk-corner is-next" aria-label="Turn to the next page" onClick={corner(cur + 1)} /> : null}
       {cover !== 'open' ? (
         <button type="button" className="vbk-cover" onClick={() => setCover('open')} aria-label={`Open ${title}`}>
-          <span className="vbk-cover-frame"><small>Ek Bharat.AI</small><strong>{title}</strong><em>{subtitle}</em><i aria-hidden>ए</i></span>
+          <span className="vbk-cover-frame"><strong>{title}</strong><em>{subtitle}</em></span>
         </button>
       ) : null}
     </div>
