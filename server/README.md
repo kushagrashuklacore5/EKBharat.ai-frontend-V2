@@ -83,3 +83,9 @@ The server will start on `http://localhost:5501`.
 }
 ```
 
+
+## Vidya gateway (`vidya-gateway.mjs`)
+
+Google sign-in, time limits and the proxy to the Tutor API. Starts with `npm run dev`; alone: `node server/vidya-gateway.mjs` (port 5510). Needs Node 24. Tests: `node --test server/vidya-gateway.test.mjs`.
+
+Settings go in `server/vidya.env`: `GOOGLE_CLIENT_ID`, `VIDYA_OWNER_EMAILS`, `VIDYA_LIMIT_SECONDS` (300), `VIDYA_CLASS_SECONDS` (120), `VIDYA_ORIGINS`, `TUTOR_API_URL`. Without `GOOGLE_CLIENT_ID` it works on localhost only, as the owner. Usage is stored in `server/.data/vidya.sqlite`.

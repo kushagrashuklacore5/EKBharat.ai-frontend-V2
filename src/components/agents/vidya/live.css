@@ -1,0 +1,53 @@
+/* The embedded live Tutor and the topic form that feeds it. */
+.vlive { display: flex; flex-direction: column; height: min(880px, calc(100dvh - 96px)); min-height: 620px; border-radius: 20px; overflow: hidden; background: #fbf6ec; box-shadow: 0 44px 90px -46px rgb(4 14 24 / .6), 0 0 0 1px rgb(24 43 61 / .1); }
+.vlive:fullscreen { height: 100%; border-radius: 0; }
+.vlive.is-compact { height: 100%; min-height: 560px; }
+.vlive-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; font-size: 13px; color: #d5e2ea; background: #0f2a3e; }
+.vlive-bar > span { display: inline-flex; align-items: center; gap: 9px; }
+.vlive-bar i { width: 9px; height: 9px; border-radius: 50%; background: #e8b778; }
+.vlive-bar i.is-up { background: #7fd19a; }
+.vlive-bar div { display: flex; gap: 6px; }
+.vlive-bar button, .vlive-bar a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 9px; color: #fff; }
+.vlive-bar button:hover, .vlive-bar a:hover { background: rgb(255 255 255 / .12); }
+.vlive iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fbf6ec; }
+.vlive-wait { position: relative; flex: 1; }
+.vlive-wait .vidya-wait { inset: auto; left: 50%; top: 45%; width: 44px; height: 44px; margin-left: -22px; }
+.vlive-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding: 12px 16px; border-radius: 12px; font-size: 14px; color: #5a3b0c; background: #fbeccb; }
+.vlive-notice button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; font-weight: 650; color: #fff; background: #5a3b0c; }
+
+.vtopic { max-width: 640px; }
+.vtopic label { display: block; margin-bottom: 9px; font-size: 15px; font-weight: 650; color: var(--color-fg); }
+.vtopic-row { display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 18px 40px -24px rgb(24 43 61 / .6), 0 0 0 1px rgb(24 43 61 / .14); }
+.vtopic-row:focus-within { box-shadow: 0 18px 40px -24px rgb(24 43 61 / .6), 0 0 0 2px #27738a; }
+.vtopic-row input { flex: 1; min-width: 0; padding: 11px 13px; font-size: 16px; color: #182b3d; background: none; outline: none; }
+.vtopic-row input::placeholder { color: #66788a; }
+.vtopic-row select { padding: 0 8px; border-radius: 10px; font-size: 14px; color: #35506a; background: #eef3f6; }
+.vtopic-row button { display: inline-flex; align-items: center; gap: 7px; padding: 0 18px; border-radius: 11px; font-size: 15px; font-weight: 650; color: #fff; background: #182b3d; transition: background .2s; }
+.vtopic-row button:hover:not(:disabled) { background: #27738a; }
+.vtopic-row button:disabled { opacity: .45; }
+.vtopic-ideas { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.vtopic-ideas button { padding: 6px 12px; border-radius: 999px; font-size: 13px; color: #35506a; background: rgb(255 255 255 / .6); box-shadow: 0 0 0 1px rgb(24 43 61 / .1); }
+.vtopic-ideas button:hover { background: #fff; color: #182b3d; }
+@media (max-width: 600px) {
+  .vtopic-row { flex-wrap: wrap; }
+  .vtopic-row input { flex-basis: 100%; }
+  .vtopic-row select { flex: 1; height: 44px; }
+  .vtopic-row button { height: 44px; }
+  .vlive { height: calc(100dvh - 84px); min-height: 560px; border-radius: 14px; }
+}
+
+/* sign-in, time and limits */
+.vlive-body { position: relative; flex: 1; min-height: 0; display: flex; }
+.vlive-bar .vlive-time { gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgb(255 255 255 / .1); font-variant-numeric: tabular-nums; }
+.vlive-time b { color: #fff; }
+.vlive-time b.is-low { color: #ffb59f; }
+.vlive-time em { margin-right: 8px; font-style: normal; color: #b7c6d2; }
+.vlive-gate { margin: auto; max-width: 440px; padding: 32px 22px; text-align: center; color: #1d2540; }
+.vlive-gate h3 { font: 500 clamp(30px, 4vw, 42px)/1.1 var(--font-serif); color: #15204a; }
+.vlive-gate p { margin-top: 12px; font-size: 15.5px; line-height: 1.6; color: #4a5270; }
+.vlive-google { display: flex; justify-content: center; min-height: 44px; margin-top: 24px; }
+.vlive-gate .vlive-err { color: #a3321f; font-size: 14px; }
+.vlive-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 12px 22px; border-radius: 999px; font-weight: 650; color: #fff; background: #27408b; }
+.vlive-cta:hover { background: #1f3474; }
+.vlive-toast { position: absolute; z-index: 5; left: 50%; bottom: 22px; width: max-content; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 12px 18px; border-radius: 12px; font-size: 14.5px; color: #fff; background: #0f2a3e; box-shadow: 0 18px 40px -14px rgb(4 14 24 / .7); }
+@media (max-width: 600px) { .vlive-bar button span, .vlive-time em { display: none; } }

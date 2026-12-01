@@ -1,11 +1,24 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const gateway = './server/vidya-gateway.mjs'
+const vidyaGateway: Plugin = {
+  name: 'vidya-gateway',
+  apply: 'serve',
+  async configureServer(server) {
+    const m = (await import(/* @vite-ignore */ new URL(gateway, import.meta.url).href)) as { start(): { close(): void } }
+    const g = m.start()
+    server.httpServer?.on('close', () => g.close())
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), vidyaGateway],
   server: {
     proxy: {
+      // Vidya gateway (server/vidya-gateway.mjs): Google sign-in, time limits and the only way to the Tutor API.
+      '/vidya-api': { target: 'http://127.0.0.1:5510', changeOrigin: false },
       '/api': {
         target: 'http://localhost:5501',
         changeOrigin: true,
