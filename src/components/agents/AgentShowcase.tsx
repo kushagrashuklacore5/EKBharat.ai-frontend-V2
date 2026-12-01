@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { AGENTS_DATA, type AgentSpec } from './agentsData'
 import { AgentCard } from './AgentCard'
 import { AgentModal } from './AgentModal'
@@ -14,6 +15,7 @@ const CATEGORIES = [
 type Category = (typeof CATEGORIES)[number]
 
 export function AgentShowcase() {
+  const navigate = useNavigate()
   const [activeCategory, setActiveCategory] = useState<Category>('All Agents')
   const [selectedAgent, setSelectedAgent] = useState<AgentSpec | null>(null)
   const [modalTab, setModalTab] = useState<'demo' | 'overview'>('demo')
@@ -35,6 +37,11 @@ export function AgentShowcase() {
   }
 
   const handleTryDemo = (agent: AgentSpec) => {
+    // the AI Tutor is Vidya: her demo is the live Tutor page
+    if (agent.id === 'tutor') {
+      navigate('/ai-tutor-agent')
+      return
+    }
     setSelectedAgent(agent)
     setModalTab('demo')
   }

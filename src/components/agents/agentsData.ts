@@ -66,7 +66,7 @@ export const AGENTS_DATA: AgentSpec[] = [
   {
     id: 'tutor',
     number: '02',
-    name: 'AI Tutor Agent',
+    name: 'Vidya – AI Tutor Agent',
     category: 'Education',
     badge: 'Education',
     accent: '#2c64a0',

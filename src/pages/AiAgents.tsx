@@ -12,9 +12,6 @@ import { AgentShowcase } from '../components/agents/AgentShowcase'
 import { FinalCta } from '../components/sections/FinalCta'
 import { useReveal } from '../hooks/useReveal'
 import { LanguagesBlock } from '../components/sections/RelocatedBlocks'
-import { VidyaDoors } from '../components/agents/vidya/VidyaDoors'
-import { VidyaSpotlight } from '../components/agents/vidya/VidyaSpotlight'
-import { AgentRoster } from '../components/agents/AgentRoster'
 
 const CONCEPTS = [
   ['Agent orchestration', 'An orchestrator agent plans the work, decides which specialist handles each part and assembles the final result.', 'Large tasks get done reliably instead of failing in one oversized prompt.'],
@@ -67,15 +64,6 @@ export default function AiAgentsPage() {
           </>
         }
       />
-      <VidyaSpotlight />
-      <section className="relative -mt-8 pb-16">
-        <div className="container-x"><VidyaDoors /></div>
-      </section>
-      <section className="relative pb-8">
-        <div className="container-x">
-          <AgentRoster />
-        </div>
-      </section>
       <CharacterShowcase3D />
       <AgentShowcase />
       <Section className="pb-24">

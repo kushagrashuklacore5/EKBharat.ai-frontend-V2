@@ -18,11 +18,11 @@ import { createCharacterScene, hasWebGL, type CharacterSceneApi } from './charac
 import { VaaniAudioEngine, type SpeechState, type AudioTelemetry } from './vaaniAudioEngine'
 import { VaaniCinematicStage } from './VaaniCinematicStage'
 import { AssessmentCinematicStage } from './AssessmentCinematicStage'
+import { VidyaCinematicStage } from './vidya/VidyaCinematicStage'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { Button } from '../ui/Button'
 import { AgentModal } from './AgentModal'
 import {
-  TutorKnowledgeVisual,
   CheatingDetectionVisual,
   OrchestratorNetworkVisual,
 } from './AgentVisuals'
@@ -203,6 +203,11 @@ export function CharacterShowcase3D() {
       navigate('/anti-cheat-agent')
       return
     }
+    // The AI Tutor opens Vidya's page
+    if (agent.id === 'tutor') {
+      navigate('/ai-tutor-agent')
+      return
+    }
     // All other agents open the interactive modal right here
     setModalTab('demo')
     setModalAgent(agent)
@@ -216,27 +221,10 @@ export function CharacterShowcase3D() {
   return (
     <section id="agents-portfolio" className="relative py-16 md:py-24 overflow-hidden">
       <div className="container-x">
-        {/* Section Header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[12px] font-semibold uppercase tracking-wider text-cyan">
-                Interactive 3D Showcase
-              </span>
-              <span className="text-line-strong">·</span>
-              <span className="font-mono text-[11px] text-faint">Vaani Reference Prototype</span>
-            </div>
-            <h2 className="display mt-2 text-[clamp(1.8rem,3.2vw,2.75rem)] text-fg">
-              Meet <span className="serif-accent text-gradient">VAANI</span> &amp; Our 3D Agents.
-            </h2>
-            <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
-              Explore VAANI, our voice AI personality engineered with continuous humanoid kinematics,
-              sub-300ms turn latency, and four real-time conversational animation states.
-            </p>
-          </div>
-
+        <h2 className="sr-only">Our AI agents</h2>
+        <div className="flex justify-end">
           {/* Quick cycle controls */}
-          <div className="flex items-center gap-2 self-start md:self-end">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handlePrev}
@@ -260,7 +248,7 @@ export function CharacterShowcase3D() {
         </div>
 
         {/* Main 3D Showcase Stage */}
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:items-center">
+        <div className="mt-6 grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:items-center">
           {/* 3D Character Viewport */}
           <div className="panel relative flex h-[540px] sm:h-[600px] lg:h-[660px] w-full flex-col justify-between overflow-hidden rounded-3xl border border-line bg-gradient-to-b from-ink-850/95 to-ink-900/95 p-5 shadow-[var(--shadow-md)]">
             {/* Ambient radial glow */}
@@ -283,6 +271,8 @@ export function CharacterShowcase3D() {
               />
             ) : currentAgent.id === 'assessment' ? (
               <AssessmentCinematicStage reducedMotion={reducedMotion} />
+            ) : currentAgent.id === 'tutor' ? (
+              <VidyaCinematicStage />
             ) : (
               <>
                 {/* 3D Canvas */}
@@ -295,7 +285,6 @@ export function CharacterShowcase3D() {
                     />
                   ) : (
                     <div className="w-full max-w-md p-6">
-                      {currentAgent.id === 'tutor' && <TutorKnowledgeVisual />}
                       {currentAgent.id === 'cheating-detection' && <CheatingDetectionVisual />}
                       {currentAgent.id === 'orchestrator' && <OrchestratorNetworkVisual />}
                     </div>
