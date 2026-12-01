@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { LayoutDashboard, LogOut, ScanLine, Users } from "lucide-react";
 import { useAuth } from "../auth/auth";
 import AiCore from "./AiCore";
+import RobotBuddy from "./RobotBuddy";
+import OnboardingAgentChat from "../components/OnboardingAgent/OnboardingAgentChat";
 import "./command.css";
 
 const LINKS = [
@@ -18,6 +21,8 @@ export default function CommandShell({ children }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const showShellCopilot = pathname !== "/admin/student-import";
   const initials = (user?.name || "A").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
     <div className="cc">
@@ -65,6 +70,44 @@ export default function CommandShell({ children }) {
       >
         {children}
       </motion.main>
+
+      {showShellCopilot && (
+        <AnimatePresence>
+          {isChatOpen ? (
+            <motion.div
+              key="shell-copilot"
+              role="dialog"
+              aria-label="AI Copilot"
+              initial={{ opacity: 0, x: 40, scale: 0.98 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 40, scale: 0.98 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed bottom-4 right-4 top-4 z-50 flex w-[440px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[22px] border border-[rgba(38,51,74,.22)] bg-white shadow-[0_40px_120px_-30px_rgba(0,0,0,.9)] max-md:bottom-24"
+            >
+              <OnboardingAgentChat
+                onClose={() => setIsChatOpen(false)}
+                onImportCompleted={() => navigate("/admin/students")}
+              />
+            </motion.div>
+          ) : (
+            <motion.button
+              key="shell-copilot-launch"
+              type="button"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              onClick={() => setIsChatOpen(true)}
+              aria-label="Open the AI Copilot"
+              className="cc-bot-btn fixed bottom-4 right-7 z-50 flex flex-col items-end max-md:bottom-[84px]"
+            >
+              <span className="bubble mb-1 mr-2 whitespace-nowrap bg-[#26334a] px-3 py-2 text-[12.5px] font-semibold text-[#fff] shadow-[0_12px_24px_-12px_rgba(38,51,74,.7)]">
+                Ask me anything! <span className="font-normal text-[#c9d0e2]">AI Copilot ready.</span>
+              </span>
+              <RobotBuddy size={78} />
+            </motion.button>
+          )}
+        </AnimatePresence>
+      )}
     </div>
   );
 }

@@ -1261,7 +1261,7 @@ const StudentImport = () => {
           exit={{ opacity: 0, y: 16 }}
           onClick={() => setIsChatOpen(true)}
           aria-label="Open the AI Copilot"
-          className="cc-bot-btn fixed bottom-4 right-5 z-50 flex flex-col items-end max-md:bottom-[84px]"
+          className="cc-bot-btn fixed bottom-4 right-7 z-50 flex flex-col items-end max-md:bottom-[84px]"
         >
           <span className="bubble mb-1 mr-2 whitespace-nowrap bg-[#26334a] px-3 py-2 text-[12.5px] font-semibold text-[#fff] shadow-[0_12px_24px_-12px_rgba(38,51,74,.7)]">
             Ask me anything! <span className="font-normal text-[#c9d0e2]">I know this import.</span>
