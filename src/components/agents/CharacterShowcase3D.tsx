@@ -8,7 +8,7 @@ import {
   GraduationCap,
   ShieldAlert,
   FileCheck2,
-  Network,
+  UserPlus,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -19,12 +19,12 @@ import { VaaniAudioEngine, type SpeechState, type AudioTelemetry } from './vaani
 import { VaaniCinematicStage } from './VaaniCinematicStage'
 import { AssessmentCinematicStage } from './AssessmentCinematicStage'
 import { VidyaCinematicStage } from './vidya/VidyaCinematicStage'
+import { OnboardingCinematicStage } from './OnboardingCinematicStage'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { Button } from '../ui/Button'
 import { AgentModal } from './AgentModal'
 import {
   CheatingDetectionVisual,
-  OrchestratorNetworkVisual,
 } from './AgentVisuals'
 
 const ICONS = {
@@ -32,7 +32,7 @@ const ICONS = {
   tutor: GraduationCap,
   'cheating-detection': ShieldAlert,
   assessment: FileCheck2,
-  orchestrator: Network,
+  orchestrator: UserPlus,
 }
 
 export function CharacterShowcase3D() {
@@ -208,6 +208,11 @@ export function CharacterShowcase3D() {
       navigate('/ai-tutor-agent')
       return
     }
+    // Onboarding Agent opens its dedicated Student Onboarding Agent page
+    if (agent.id === 'orchestrator') {
+      navigate('/onboarding-agent')
+      return
+    }
     // All other agents open the interactive modal right here
     setModalTab('demo')
     setModalAgent(agent)
@@ -273,6 +278,8 @@ export function CharacterShowcase3D() {
               <AssessmentCinematicStage reducedMotion={reducedMotion} />
             ) : currentAgent.id === 'tutor' ? (
               <VidyaCinematicStage />
+            ) : currentAgent.id === 'orchestrator' ? (
+              <OnboardingCinematicStage reducedMotion={reducedMotion} />
             ) : (
               <>
                 {/* 3D Canvas */}
@@ -286,7 +293,6 @@ export function CharacterShowcase3D() {
                   ) : (
                     <div className="w-full max-w-md p-6">
                       {currentAgent.id === 'cheating-detection' && <CheatingDetectionVisual />}
-                      {currentAgent.id === 'orchestrator' && <OrchestratorNetworkVisual />}
                     </div>
                   )}
                 </div>

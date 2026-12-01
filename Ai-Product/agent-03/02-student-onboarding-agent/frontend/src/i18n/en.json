@@ -1,0 +1,15 @@
+{
+  "ai_suggested_mapping": "AI Suggested Mapping",
+  "approve_import_step": "Approve & Import",
+  "column_mapping_step": "Column Mapping",
+  "completed": "Completed",
+  "done": "Done",
+  "download_template": "Download Template",
+  "import_students_desc": "Upload an Excel file, review intelligent column mappings, approve, and provision student accounts",
+  "import_students_title": "Import Students",
+  "loading": "Loading...",
+  "pending": "Pending",
+  "start_new_import": "Start a new import",
+  "upload_file_step": "Upload File",
+  "upload_student_file": "Upload Student File"
+}

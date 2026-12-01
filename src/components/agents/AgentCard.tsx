@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles, Mic, GraduationCap, ShieldAlert, FileCheck2, Network } from 'lucide-react'
+import { ArrowRight, Sparkles, Mic, GraduationCap, ShieldAlert, FileCheck2, UserPlus } from 'lucide-react'
 import type { AgentSpec } from './agentsData'
 import {
   VoiceWaveformVisual,
@@ -19,7 +19,7 @@ const ICONS = {
   tutor: GraduationCap,
   'cheating-detection': ShieldAlert,
   assessment: FileCheck2,
-  orchestrator: Network,
+  orchestrator: UserPlus,
 }
 
 export function AgentCard({ agent, onExplore, onTryDemo }: Props) {

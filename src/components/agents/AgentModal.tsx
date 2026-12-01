@@ -10,7 +10,6 @@ import {
   Bot,
   Volume2,
   VolumeX,
-  ExternalLink,
   Sparkles,
 } from 'lucide-react'
 import type { AgentSpec } from './agentsData'
@@ -521,121 +520,22 @@ function AssessmentInteractiveDemo() {
 }
 
 /**
- * 05. Orchestrator Agent Interactive Demo
+ * 05. Onboarding Agent Interactive Demo (Direct Portal Launcher)
  */
 function OrchestratorInteractiveDemo() {
-  const [step, setStep] = useState(0)
-
-  const steps = [
-    {
-      agent: 'Orchestrator Agent',
-      role: 'Coordinator & Planner',
-      action: 'Decomposing Goal: "Generate Comprehensive Indian Renewable Energy Market Brief"',
-      status: 'Created 4 execution subtasks in DAG with dependency graph.',
-      color: '#5867a8',
-    },
-    {
-      agent: 'Research Agent',
-      role: 'Specialist: Information Gathering',
-      action: 'Invoking tools: web_search("MNRE solar capacity 2026"), read_financial_reports()',
-      status: 'Indexed 18 primary government datasets and solar tariff trends into shared context.',
-      color: '#2c64a0',
-    },
-    {
-      agent: 'Analysis Agent',
-      role: 'Specialist: Quantitative Computation',
-      action: 'Invoking tools: compute_cagr(), compare_grid_parity_tables()',
-      status: 'Computed LCOE parity across solar, wind, and battery storage solutions.',
-      color: '#2a8784',
-    },
-    {
-      agent: 'Verification Agent',
-      role: 'Specialist: Audit & Fact Checking',
-      action: 'Validating claims against official MNRE and CEA gazettes',
-      status: '100% of 14 assertions cite active gazette sources. Zero hallucinations flagged.',
-      color: '#3f7d58',
-    },
-    {
-      agent: 'Human Approval Gate',
-      role: 'Reviewer Checkpoint',
-      action: 'Pausing workflow execution for executive sign-off',
-      status: 'Draft and evidence trail presented to reviewer. Approved without revisions.',
-      color: '#c4852f',
-    },
-    {
-      agent: 'Orchestrator Agent',
-      role: 'Execution Finalization',
-      action: 'Assembling final briefing dossier and persisting run trace',
-      status: 'Deliverable completed in 4.8 seconds. Output logged to institutional repository.',
-      color: '#5867a8',
-    },
-  ]
-
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-line bg-ink-900/80 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <div>
-            <h4 className="text-[14px] font-bold text-fg">Multi-Agent Workflow Execution</h4>
-            <p className="text-[12px] text-muted">
-              Goal: Generate Comprehensive Indian Renewable Energy Market Brief
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="md"
-              variant="secondary"
-              onClick={() => setStep((s) => (s + 1) % steps.length)}
-            >
-              Step {step + 1} of {steps.length} → Next
-            </Button>
-            <Button
-              to="/workflow-studio"
-              size="md"
-              variant="tertiary"
-            >
-              Open in Studio <ExternalLink size={13} className="ml-1" />
-            </Button>
-          </div>
-        </div>
-
-        {/* Step progress timeline */}
-        <div className="grid gap-2">
-          {steps.map((st, i) => {
-            const isCur = i === step
-            const isDone = i < step
-
-            return (
-              <div
-                key={i}
-                onClick={() => setStep(i)}
-                className={`cursor-pointer rounded-xl border p-3.5 transition-all ${
-                  isCur
-                    ? 'border-[#5867a8] bg-ink-850 shadow-sm'
-                    : isDone
-                    ? 'border-line/60 bg-ink-900/40 opacity-90'
-                    : 'border-transparent bg-transparent opacity-45'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[12px]">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ backgroundColor: st.color }}
-                    />
-                    <span className="font-bold text-fg">{st.agent}</span>
-                    <span className="text-muted">· {st.role}</span>
-                  </div>
-                  <span className="font-mono text-[11px] text-faint">0{i + 1}</span>
-                </div>
-                <p className="mt-1.5 text-[13.5px] font-medium text-fg-soft">{st.action}</p>
-                {isCur && (
-                  <p className="mt-1 font-mono text-[12px] text-cyan">{st.status}</p>
-                )}
-              </div>
-            )
-          })}
-        </div>
+    <div className="flex flex-col items-center justify-center py-12 px-4 text-center rounded-2xl border border-line bg-ink-900/60">
+      <div className="grid size-14 place-items-center rounded-2xl border border-[#5867a8]/35 bg-[#5867a8]/15 text-[#5867a8] mb-4 shadow-lg shadow-[#5867a8]/10">
+        <Sparkles size={28} />
+      </div>
+      <h3 className="text-xl font-bold text-fg">AI Student Onboarding Studio</h3>
+      <p className="mt-2 max-w-md text-sm text-muted">
+        Upload messy school Excel files, run masked-sample AI column mapping, validate student rows, and approve SHA-256 execution plans in the live sandbox.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Button to="/onboarding-agent" variant="primary" size="lg" arrow>
+          Launch Interactive Studio
+        </Button>
       </div>
     </div>
   )

@@ -1,0 +1,34 @@
+{
+  "name": "student-onboarding-agent",
+  "version": "1.0.0",
+  "description": "Student Onboarding Agent (standalone): bulk student import from messy Excel files with AI column mapping (Groq, Gemini, Hugging Face), validation, admin approval, account creation, class placement and password setup.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "backend/src/standalone/server.js",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node backend/src/standalone/server.js",
+    "dev": "node --watch backend/src/standalone/server.js",
+    "setup": "npm install && npm --prefix frontend install && npm --prefix frontend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start:module-only": "node backend/src/server.js",
+    "test": "node --test",
+    "demo": "node backend/scripts/demo.js",
+    "samples": "node backend/scripts/make-samples.js",
+    "mapping:manual": "node backend/scripts/manual-mapping-check.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^18.0.3",
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.4.0",
+    "nodemailer": "10.3.1"
+  }
+}

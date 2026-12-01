@@ -9,7 +9,7 @@ const CATEGORIES = [
   'All Agents',
   'Customer Experience',
   'Education',
-  'Multi-Agent Orchestration',
+  'Student Onboarding',
 ] as const
 
 type Category = (typeof CATEGORIES)[number]
@@ -26,8 +26,8 @@ export function AgentShowcase() {
       return agent.category.includes('Customer Experience')
     if (activeCategory === 'Education')
       return agent.category.includes('Education')
-    if (activeCategory === 'Multi-Agent Orchestration')
-      return agent.category.includes('Multi-Agent')
+    if (activeCategory === 'Student Onboarding')
+      return agent.category.includes('Student Onboarding')
     return true
   })
 
@@ -59,7 +59,7 @@ export function AgentShowcase() {
                 <span className="serif-accent text-gradient">high-impact work.</span>
               </>
             }
-            lead="Explore our five specialized agents engineered for conversational voice customer care, academic integrity, personalized education, automated assessment, and multi-agent coordination."
+            lead="Explore our five specialized agents engineered for conversational voice customer care, academic integrity, personalized education, automated assessment, and intelligent student onboarding."
           />
 
           {/* Category Filter Pills */}

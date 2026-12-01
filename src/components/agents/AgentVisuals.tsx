@@ -205,7 +205,7 @@ export function AssessmentRubricVisual({ className = '' }: { className?: string 
 }
 
 /**
- * 05. Orchestrator Agent: Multi-Agent Network Mesh Visual
+ * 05. Onboarding Agent: AI Column Mapping & Student Provisioning Visual
  */
 export function OrchestratorNetworkVisual({ className = '' }: { className?: string }) {
   const reduced = useReducedMotion()
@@ -215,41 +215,41 @@ export function OrchestratorNetworkVisual({ className = '' }: { className?: stri
       <div className="flex items-center justify-between text-[11px] text-faint font-mono">
         <span className="flex items-center gap-1.5">
           <span className="inline-block size-2 rounded-full bg-[#5867a8]" />
-          MULTI-AGENT DISPATCH
+          AI COLUMN MAPPING
         </span>
-        <span className="text-[#5867a8] font-semibold">4 AGENTS SYNCED</span>
+        <span className="text-[#5867a8] font-semibold">98% CONFIDENCE</span>
       </div>
 
       <div className="my-2 relative h-16 w-full flex items-center justify-center">
-        <svg viewBox="0 0 280 80" className="w-full h-full" role="img" aria-label="Multi-agent coordination graph">
-          {/* Connection lines to central orchestrator */}
+        <svg viewBox="0 0 280 80" className="w-full h-full" role="img" aria-label="Student onboarding column mapping flow">
+          {/* Connection lines from spreadsheet columns to Onboarding mapper and LMS targets */}
           <line x1="140" y1="40" x2="40" y2="25" stroke="rgba(88, 103, 168, 0.45)" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1="140" y1="40" x2="40" y2="55" stroke="rgba(88, 103, 168, 0.45)" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1="140" y1="40" x2="240" y2="25" stroke="rgba(88, 103, 168, 0.45)" strokeWidth="1.5" strokeDasharray="3 3" />
           <line x1="140" y1="40" x2="240" y2="55" stroke="rgba(88, 103, 168, 0.45)" strokeWidth="1.5" strokeDasharray="3 3" />
 
-          {/* Worker agents */}
+          {/* Source & target nodes */}
           <circle cx="40" cy="25" r="9" fill="var(--color-ink-850)" stroke="#2c64a0" strokeWidth="1.5" />
           <circle cx="40" cy="55" r="9" fill="var(--color-ink-850)" stroke="#2a8784" strokeWidth="1.5" />
           <circle cx="240" cy="25" r="9" fill="var(--color-ink-850)" stroke="#3f7d58" strokeWidth="1.5" />
           <circle cx="240" cy="55" r="9" fill="var(--color-ink-850)" stroke="#a9834f" strokeWidth="1.5" />
 
-          {/* Central Orchestrator */}
-          <rect x="110" y="24" width="60" height="32" rx="8" fill="var(--color-ink-850)" stroke="#5867a8" strokeWidth="2" />
-          <text x="140" y="44" textAnchor="middle" fill="#5867a8" fontFamily="IBM Plex Mono" fontWeight="700" fontSize="9">ORCHESTRATOR</text>
+          {/* Central Onboarding Agent */}
+          <rect x="102" y="24" width="76" height="32" rx="8" fill="var(--color-ink-850)" stroke="#5867a8" strokeWidth="2" />
+          <text x="140" y="44" textAnchor="middle" fill="#5867a8" fontFamily="IBM Plex Mono" fontWeight="700" fontSize="9">ONBOARDING</text>
 
           {/* Packet pulse */}
           {!reduced && (
             <circle r="3" fill="#fff">
-              <animateMotion dur="2.2s" repeatCount="indefinite" path="M 140 40 L 40 25 M 140 40 L 240 55" />
+              <animateMotion dur="2.2s" repeatCount="indefinite" path="M 40 25 L 140 40 L 240 55" />
             </circle>
           )}
         </svg>
       </div>
 
       <div className="flex items-center justify-between border-t border-line/60 pt-2 text-[11px]">
-        <span className="font-mono text-muted">Execution: Stateful DAG</span>
-        <span className="rounded bg-[#5867a8]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#5867a8]">Human Checkpoint</span>
+        <span className="font-mono text-muted">Excel → LMS Provisioning</span>
+        <span className="rounded bg-[#5867a8]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#5867a8]">Admin Approved</span>
       </div>
     </div>
   )
