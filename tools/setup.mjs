@@ -30,7 +30,9 @@ say(`Node ${process.version}, ${python}, PostgreSQL in ${pgBin}`)
 const envFile = join(root, '.env')
 if (!existsSync(envFile)) {
   const key = randomBytes(32).toString('base64')
-  writeFileSync(envFile, readFileSync(join(root, '.env.example'), 'utf8').replace(/^PLATFORM_MASTER_KEY=.*$/m, `PLATFORM_MASTER_KEY=${key}`))
+  // a database on another port (PGPORT) gets matching connection URLs
+  const port = process.env.PGPORT ?? '54329'
+  writeFileSync(envFile, readFileSync(join(root, '.env.example'), 'utf8').replace(/^PLATFORM_MASTER_KEY=.*$/m, `PLATFORM_MASTER_KEY=${key}`).replaceAll('127.0.0.1:54329/', `127.0.0.1:${port}/`))
   say('created .env from .env.example (add your GROQ_API_KEY and other keys there)')
 }
 const env = { ...process.env, ...parseEnv(readFileSync(envFile, 'utf8')), PG_BIN: pgBin }
@@ -44,6 +46,14 @@ const query = (sql) => execFileSync(process.execPath, ['-e', `const pg=require('
 
 // 3. database + migrations
 node(['tooling/dev-db.ts', 'up'])
+// a new cluster has no application database yet (the name and owner come from DATABASE_URL)
+{
+  const url = new URL(env.DATABASE_URL)
+  const name = url.pathname.slice(1)
+  if (!/^[a-z_][a-z0-9_]*$/.test(name)) fail(`unexpected database name in DATABASE_URL: ${name}`)
+  url.pathname = '/postgres'
+  execFileSync(process.execPath, ['-e', `const pg=require('pg');(async()=>{const c=new pg.Client({connectionString:process.argv[1]});await c.connect();if(!(await c.query('select 1 from pg_database where datname=$1',[process.argv[2]])).rowCount){await c.query('create database '+process.argv[2]);console.log('created database '+process.argv[2])}await c.end()})().catch(e=>{console.error(e.message);process.exit(1)})`, url.toString(), name], { cwd: platform, stdio: 'inherit' })
+}
 node(['apps/api/src/cli.ts', 'migrate'])
 
 // 4. maths solver
