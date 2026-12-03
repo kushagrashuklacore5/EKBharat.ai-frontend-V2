@@ -1,0 +1,27 @@
+{
+  "name": "@platform/app-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "dependencies": {
+    "@langchain/langgraph-checkpoint": "1.2.2",
+    "@langchain/langgraph-checkpoint-postgres": "1.1.2",
+    "@platform/ai-gateway": "*",
+    "@platform/audit": "*",
+    "@platform/contracts": "*",
+    "@platform/core": "*",
+    "@platform/documents": "*",
+    "@platform/events": "*",
+    "@platform/identity": "*",
+    "@platform/jobs": "*",
+    "@platform/math-client": "*",
+    "@platform/module-runtime": "*",
+    "@platform/observability": "*",
+    "@platform/retrieval": "*",
+    "@platform/tenancy-db": "*",
+    "pg": "8.23.1"
+  }
+}

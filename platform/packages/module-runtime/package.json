@@ -1,0 +1,28 @@
+{
+  "name": "@platform/module-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds the running platform from enabled module manifests: permissions, routes, jobs, events, AI tasks, migrations.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lifecycle": "./src/lifecycle.ts"
+  },
+  "dependencies": {
+    "@langchain/langgraph-checkpoint": "1.2.2",
+    "@platform/ai-gateway": "*",
+    "@platform/audit": "*",
+    "@platform/contracts": "*",
+    "@platform/core": "*",
+    "@platform/documents": "*",
+    "@platform/events": "*",
+    "@platform/field-crypto": "*",
+    "@platform/identity": "*",
+    "@platform/jobs": "*",
+    "@platform/math-client": "*",
+    "@platform/observability": "*",
+    "@platform/retrieval": "*",
+    "@platform/tenancy-db": "*",
+    "pg": "*"
+  }
+}

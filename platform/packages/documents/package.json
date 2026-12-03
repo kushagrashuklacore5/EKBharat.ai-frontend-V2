@@ -1,0 +1,16 @@
+{
+  "name": "@platform/documents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@platform/audit": "*",
+    "@platform/core": "*",
+    "@platform/observability": "*",
+    "@platform/tenancy-db": "*",
+    "pdfjs-dist": "^5.7.284"
+  }
+}

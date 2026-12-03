@@ -1,0 +1,21 @@
+{
+  "name": "@platform/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Public, versioned types shared between the platform and modules (manifest, request context).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@langchain/langgraph-checkpoint": "1.2.2",
+    "@platform/ai-gateway": "*",
+    "@platform/core": "*",
+    "@platform/documents": "*",
+    "@platform/events": "*",
+    "@platform/jobs": "*",
+    "@platform/math-client": "*",
+    "@platform/retrieval": "*",
+    "@platform/tenancy-db": "*"
+  }
+}
