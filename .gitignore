@@ -21,3 +21,12 @@ server/node_modules
 !**/.env.example
 !server/.env.example
 server/.data
+
+# built from platform/apps/tutor-demo by npm run build:tutor
+public/vidya-tutor/
+# platform runtime data, secrets and Python environments
+platform/.data/
+platform/.env
+platform/services/math-solver/.venv/
+**/__pycache__/
+server/.data/

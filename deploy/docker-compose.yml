@@ -1,0 +1,133 @@
+# The complete platform from this repository: website, Vidya gateway, Tutor API, worker, maths solver,
+# PostgreSQL (pgvector) and migrations. See DEPLOYMENT.md.
+#   cp deploy/.env.example deploy/.env      # fill in every value
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# Put a TLS-terminating proxy or load balancer in front of `web` (port 8080 on the host).
+name: ekbharat
+
+x-node: &node
+  build: { context: .., dockerfile: deploy/Dockerfile, target: node }
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  env_file: .env
+  environment: &platformenv
+    DATABASE_URL: postgres://platform_owner:${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD}@postgres:5432/ekbharat
+    APP_DATABASE_URL: postgres://platform_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/ekbharat
+    SYSTEM_DATABASE_URL: postgres://platform_system:${SYSTEM_DB_PASSWORD:?set SYSTEM_DB_PASSWORD}@postgres:5432/ekbharat
+    MATH_SOLVER_URL: http://math-solver:8765
+    PORT: "8080"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: platform_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?set OWNER_DB_PASSWORD}
+      POSTGRES_DB: ekbharat
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      SYSTEM_DB_PASSWORD: ${SYSTEM_DB_PASSWORD:?set SYSTEM_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../platform/deploy/compose/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_owner -d ekbharat"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [backend]
+    # not published on the host: docker compose exec postgres psql -U platform_owner ekbharat
+
+  migrate:
+    <<: *node
+    restart: "no"
+    depends_on: { postgres: { condition: service_healthy } }
+    command: ["node", "platform/apps/api/src/cli.ts", "migrate"]
+    networks: [backend]
+
+  api:
+    <<: *node
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      math-solver: { condition: service_started }
+    command: ["node", "platform/apps/api/src/main.ts"]
+    volumes: [documents:/data/documents]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+    networks: [backend, math-internal]
+
+  worker:
+    <<: *node
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    command: ["node", "platform/apps/worker/src/main.ts"]
+    environment:
+      <<: *platformenv
+      WORKER_HEALTH_PORT: "8081"
+    volumes: [documents:/data/documents]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+    networks: [backend, math-internal]
+
+  math-solver:
+    build: { context: ../platform/services/math-solver }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1
+    restart: unless-stopped
+    networks: [math-internal]
+
+  gateway:
+    <<: *node
+    depends_on: { api: { condition: service_healthy } }
+    command: ["node", "server/vidya-gateway.mjs"]
+    environment:
+      TUTOR_API_URL: http://api:8080
+      VIDYA_PORT: "5510"
+    volumes: [gateway:/data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5510/vidya-api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks: [backend, edge]
+
+  contact:
+    <<: *node
+    command: ["node", "server/server.js"]
+    environment:
+      PORT: "5501"
+    networks: [edge]
+
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    restart: unless-stopped
+    depends_on: [gateway]
+    ports: ["8080:80"]
+    networks: [edge]
+
+networks:
+  edge: {}
+  backend: {}
+  math-internal:
+    internal: true   # the solver has no route to the outside world
+
+volumes:
+  pgdata: {}
+  documents: {}
+  gateway: {}

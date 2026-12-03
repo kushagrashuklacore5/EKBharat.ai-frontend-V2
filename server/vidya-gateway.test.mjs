@@ -62,6 +62,14 @@ test('google token: signature, audience, expiry and verified email are all requi
   assert.equal(verifyIdToken(make(), keys, '', 1500), null)
 })
 
+test('health needs no sign-in; production without Google sign-in refuses to start', async () => {
+  assert.equal((await fetch('http://127.0.0.1:5599/vidya-api/health')).status, 200)
+  const { spawnSync } = await import('node:child_process')
+  const r = spawnSync(process.execPath, ['-e', "process.env.NODE_ENV='production';process.env.GOOGLE_CLIENT_ID='';process.env.VIDYA_PORT='5598';import('./server/vidya-gateway.mjs').then(m=>m.start())"], { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', GOOGLE_CLIENT_ID: '' } })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /GOOGLE_CLIENT_ID is required in production/)
+})
+
 test('needs sign-in; a forged or expired cookie is refused', async () => {
   add('v1', 'v1@x.in')
   assert.equal((await call('/me')).status, 401)

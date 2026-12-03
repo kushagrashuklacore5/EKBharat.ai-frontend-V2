@@ -1,12 +1,42 @@
-# Ek भारत.AI — website frontend
+# Ek भारत.AI
 
-Vite + React 19 + TypeScript + Tailwind CSS v4, React Router 7, GSAP ScrollTrigger, Three.js (hero only) and @xyflow/react (Workflow Studio demo).
+One repository for the whole platform: the website, and Vidya — the AI Tutor — with her backend.
+
+| Folder | What it is |
+|---|---|
+| `src/`, `public/`, `index.html` | The website (Vite + React 19 + TypeScript + Tailwind CSS v4, React Router 7, GSAP, Three.js, @xyflow/react) |
+| `server/vidya-gateway.mjs` | Vidya gateway: Google sign-in, visitor time limits, the only way from the browser to the Tutor API |
+| `server/server.js` | Contact and enquiry mail server |
+| `platform/` | Tutor platform (imported from `ekbharat-platform` with its history): API and worker (`apps/api`, `apps/worker`), the Vidya app (`apps/tutor-demo`), the LangGraph tutor agent (`modules/education-agents/tutor-agent`), AI gateway and provider adapters (`packages/`), database migrations, maths solver (`services/math-solver`), tooling and tests. Its own notes: `platform/CLAUDE.md`, `platform/README.md` |
+| `tools/` | `setup.mjs`, `dev.mjs`, and the Vidya app build |
+| `deploy/` | Docker images and Compose file for production — see [DEPLOYMENT.md](DEPLOYMENT.md) |
+| `Ai-Product/` | Separate Python demo backends (Vaani voice, proctoring); not part of `npm run dev` |
+
+## Run it on a new computer
+
+Needs **Node 24+**, **Python 3.10+**, and **PostgreSQL 17 with pgvector** (Windows: the EDB installer with the pgvector extension; Linux: `postgresql-17` and `postgresql-17-pgvector`). If PostgreSQL is not in its default folder, set `PG_BIN` to its `bin` folder.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # type-check + production build into dist/
+npm install          # every workspace: website, server and platform
+npm run setup        # creates .env, the local database (platform/.data/pg), migrations, maths solver, demo data, AI routing
+npm run dev          # database, maths solver, Tutor API, worker, website + Vidya gateway, contact server
 ```
+
+Open http://localhost:5173 and Vidya at http://localhost:5173/ai-tutor-agent. `Ctrl+C` stops everything, including the database.
+
+Before `npm run setup`, put `GROQ_API_KEY` in `.env` (setup creates `.env` from `.env.example` on the first run, so run it, fill the key in and run it again). Vidya's AI routes to Groq only after you switch on Zero Data Retention for your Groq organisation and set `GROQ_ZERO_DATA_RETENTION=confirmed`. `npm run setup` never resets or overwrites an existing database.
+
+| Command | Does |
+|---|---|
+| `npm run build` | Vidya app + type-check + website production build into `dist/` |
+| `npm test` | gateway tests and the platform's full suite (needs the database running: `npm run db:up -w ekbharat-platform`) |
+| `npm run test:unit` | tests that need no database |
+| `npm run check` | type-check, lint, module boundaries and all tests |
+| `npm run migrate` | apply new database migrations |
+
+Ports: website 5173, Vidya gateway 5510, Tutor API 8081, worker health 8082, maths solver 8091, contact 5501, database 54329.
+
+Settings live in one file, `.env` (documented in `.env.example`; never committed). `PLATFORM_MASTER_KEY` encrypts stored data: back it up and never change it for an existing database.
 
 ## Before going live
 

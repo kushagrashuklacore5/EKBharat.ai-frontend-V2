@@ -29,6 +29,8 @@ const admin = { userId: adminUserId, tenantId, email: 'admin@demo.test', roles: 
 const prof = await id.upsertMember(admin, { email: 'prof@demo.test', roles: ['educator'], displayName: 'Dr. Rao' })
 const stu = await id.upsertMember(admin, { email: 'stu@demo.test', roles: ['student'], displayName: 'Ankit' })
 const stu2 = await id.upsertMember(admin, { email: 'stu2@demo.test', roles: ['student'], displayName: 'Priya' })
+// the learner the website's Vidya gateway signs in as (student only)
+await id.upsertMember(admin, { email: 'demo.visitor@demo.test', roles: ['student'], displayName: 'Demo visitor' })
 // demo users have already confirmed they are 18+ (PD-09)
 await system.query(`update platform.users set age_attestation = 'adult', age_attested_at = now() where email like '%@demo.test'`)
 
@@ -75,6 +77,6 @@ await db.withTenant({ tenantId, userId: prof.userId, roles: ['educator'] }, asyn
   await item(derivatives, 'd/dx of x³ at x = 2?', { type: 'numeric', value: 12, tolerance: 0 }, '3x² at x = 2 gives 12.', 0.5)
   await item(derivatives, 'The derivative of a constant is', { type: 'mcq', options: ['0', '1', 'the constant'], correct: ['0'] }, 'A constant does not change.', 0.2)
 })
-console.log('Seeded demo-univ: admin@demo.test (platform+tenant admin), prof@demo.test (educator), stu@demo.test, stu2@demo.test (students)')
+console.log('Seeded demo-univ: admin@demo.test (platform+tenant admin), prof@demo.test (educator), stu@demo.test, stu2@demo.test, demo.visitor@demo.test (students)')
 await db.close()
 await system.close()

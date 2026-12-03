@@ -1,7 +1,6 @@
 /**
- * Builds the real Tutor demo (apps/tutor-demo of the platform repo) into public/vidya-tutor.
- *   node tools/vidya-tutor/build.mjs            (TUTOR_REPO=path if it is not ../ekbharat-platform)
- * The platform repo is only read. These are adapted at build time, and the build stops if the code they
+ * Builds the Vidya tutor app (platform/apps/tutor-demo) into public/vidya-tutor; run by `npm run build` and `npm run dev`.
+ * The app's source is not changed. These are adapted at build time, and the build stops if the code they
  * expect has changed: API paths go through the site's /vidya-api proxy, assets load from /vidya-tutor/, sign-in is left to the site's gateway, the app's own logo is left out, and a
  * topic typed on the site (sessionStorage "ebtd.start") is handed to the Tutor as the learner's first message.
  */
@@ -11,7 +10,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const site = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const repo = resolve(process.env.TUTOR_REPO ?? join(site, '../ekbharat-platform'))
+const repo = join(site, 'platform')
 const app = join(repo, 'apps/tutor-demo')
 const out = join(site, 'public/vidya-tutor')
 const req = createRequire(join(app, 'package.json'))

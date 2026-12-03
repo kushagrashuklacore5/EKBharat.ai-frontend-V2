@@ -9,16 +9,24 @@
  */
 import http from 'node:http'
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual, verify } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
 import { DatabaseSync } from 'node:sqlite'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-try { process.loadEnvFile(join(here, 'vidya.env')) } catch { /* defaults */ }
+// settings: the process environment, else the repository's .env (only the gateway's own keys are read from it)
+const OWN = /^(VIDYA_|GOOGLE_CLIENT_ID$|TUTOR_API_URL$|TUTOR_TENANT$|TUTOR_LEARNER$|TUTOR_SESSION_TOKEN$|NODE_ENV$)/
+for (const file of [join(here, '..', '.env'), join(here, 'vidya.env')]) {
+  try { for (const [k, v] of Object.entries(parseEnv(readFileSync(file, 'utf8')))) if (OWN.test(k) && process.env[k] === undefined) process.env[k] = v } catch { /* no file */ }
+}
 const env = process.env
 const CFG = {
   port: Number(env.VIDYA_PORT ?? 5510),
+  host: env.VIDYA_HOST ?? '127.0.0.1',
+  /** production: a session issued by `cli.ts session:issue` (there are no sign-in links outside development) */
+  token: env.TUTOR_SESSION_TOKEN ?? '',
   api: env.TUTOR_API_URL ?? 'http://127.0.0.1:8081',
   clientId: env.GOOGLE_CLIENT_ID ?? '',
   owners: new Set((env.VIDYA_OWNER_EMAILS ?? '').toLowerCase().split(/[,\s]+/).filter(Boolean)),
@@ -75,6 +83,7 @@ export function verifyIdToken(token, keys, audience, now = Date.now() / 1000) {
 
 export function start() {
   mkdirSync(join(here, '.data'), { recursive: true })
+  if (CFG.prod && !CFG.clientId) throw new Error('GOOGLE_CLIENT_ID is required in production')
   const db = new DatabaseSync(env.VIDYA_DB ?? join(here, '.data', 'vidya.sqlite'))
   db.exec(`create table if not exists visitor (sub text primary key, email text not null, name text not null, used real not null default 0, taught real not null default 0, last real not null default 0, last_teach real not null default 0, speech int not null default 0, first_seen text not null default current_timestamp);
     create table if not exists meta (k text primary key, v text not null);`)
@@ -117,6 +126,12 @@ export function start() {
   /* ── the one Tutor sign-in ── */
   let pending = null
   const signIn = () => (pending ??= (async () => {
+    if (CFG.token) {
+      if (meta.get('token') === CFG.token) throw Object.assign(new Error('session rejected'), { code: 'tutor_signin', msg: 'Vidya is not available right now. Please try again later.' })
+      meta.set('token', CFG.token)
+      return CFG.token
+    }
+    if (CFG.prod) throw Object.assign(new Error('TUTOR_SESSION_TOKEN missing'), { code: 'tutor_signin', msg: 'Vidya is not available right now. Please try again later.' })
     const post = (p, b) => fetch(CFG.api + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15_000) })
     const link = (await (await post('/api/auth/magic-link', { tenantSlug: CFG.tenant, email: CFG.learner })).json()).devLink
     const magic = /#token=([A-Za-z0-9_-]+)/.exec(link ?? '')?.[1]
@@ -144,7 +159,7 @@ export function start() {
       method: req.method, signal: ctl.signal, body: body.length ? body : undefined,
       headers: { authorization: `Bearer ${token}`, ...Object.fromEntries(['content-type', 'accept'].filter((h) => req.headers[h]).map((h) => [h, req.headers[h]])) },
     })
-    let r = await call(meta.get('token') ?? await signIn())
+    let r = await call(CFG.token || meta.get('token') || await signIn())
     if (r.status === 401) { await r.body?.cancel(); r = await call(await signIn()) }
     res.writeHead(r.status, { 'content-type': r.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store' })
     if (r.body) for await (const chunk of r.body) res.write(chunk)
@@ -158,6 +173,7 @@ export function start() {
     const path = url.pathname.slice('/vidya-api'.length)
     if (req.method !== 'GET' && !CFG.origins.has(req.headers.origin ?? '')) return fail(res, 403, 'origin', 'Cross-site request rejected')
 
+    if (path === '/health' && req.method === 'GET') return json(res, 200, { status: 'ok' })
     if (path === '/session' && req.method === 'GET') return json(res, 200, stateOf(visitor(req)))
     if (path === '/session/google' && req.method === 'POST') {
       const { credential } = JSON.parse((await read(req)).toString() || '{}')
@@ -204,7 +220,7 @@ export function start() {
     })
   })
   server.on('error', (e) => { if (e.code !== 'EADDRINUSE') console.error('[vidya]', e.message) })
-  server.listen(CFG.port, '127.0.0.1', () => console.log(`[vidya] gateway on ${CFG.port} · google ${CFG.clientId ? 'on' : 'NOT SET (local owner mode)'} · limit ${CFG.total}s, class ${CFG.teach}s`))
+  server.listen(CFG.port, CFG.host, () => console.log(`[vidya] gateway on ${CFG.port} · google ${CFG.clientId ? 'on' : 'NOT SET (local owner mode)'} · limit ${CFG.total}s, class ${CFG.teach}s`))
   return server
 }
 

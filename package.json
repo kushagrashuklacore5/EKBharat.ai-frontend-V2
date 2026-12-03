@@ -3,13 +3,30 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "platform",
+    "platform/packages/*",
+    "platform/packages/ai-adapters/*",
+    "platform/modules/*/*",
+    "platform/apps/*",
+    "server"
+  ],
   "scripts": {
-    "dev": "vite",
-    "server": "node server/server.js",
-    "build": "tsc -b && vite build",
+    "setup": "node tools/setup.mjs",
+    "dev": "node tools/dev.mjs",
+    "dev:web": "vite",
+    "build": "npm run build:tutor && tsc -b && vite build",
     "build:tutor": "node tools/vidya-tutor/build.mjs",
-    "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "typecheck": "tsc -b && npm run typecheck -w ekbharat-platform",
+    "test": "node --test server/vidya-gateway.test.mjs && npm run test -w ekbharat-platform",
+    "test:unit": "node --test server/vidya-gateway.test.mjs && npm run test:unit -w ekbharat-platform",
+    "check": "npm run typecheck && npm run lint -w ekbharat-platform && npm run boundaries -w ekbharat-platform && npm test",
+    "preview": "vite preview",
+    "server": "node server/server.js",
+    "migrate": "npm run migrate -w ekbharat-platform"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",
